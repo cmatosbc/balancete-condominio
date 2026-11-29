@@ -81,17 +81,25 @@ build (não é mais CSS escrito à mão).
   `headers.apikey=EVO_KEY` — o endpoint valida esse header ou
   `?key=`). Telefone do remetente → unidade via `unidades.telefone`
   (JID `@lid` resolve por `senderPn`). O bot é **gated por sessão**
-  (tabela `wa_sessoes`: jid → etapa + timestamp, expira após 2h de
-  inatividade): fora da sessão toda mensagem é ignorada em silêncio —
-  `/ELITSPARK` abre e mostra o `WA_MENU`, `SAIR`/`0` fecha. Opções:
-  `1` entra na etapa `aguarda_ocorrencia` (próximo texto livre vira a
-  ocorrência, categoria `whatsapp`) e retorna ao menu; `2` lista
-  votações abertas; `3` explica o voto; `4` ajuda (`WA_HELP`).
-  Comandos diretos também valem dentro da sessão: `OCORRENCIA <t>`
-  (com `<t>` registra na hora; sozinho pede o relato), `VOTACAO`,
-  `VOTAR <n> FAVOR|CONTRA` (mesmas regras do site: unidade válida,
-  não em atraso, proposta aberta, upsert). Dispatch em `_wa_menu` +
-  `_wa_ocorrencia`/`_wa_votacoes`/`_wa_votar`; respostas por
+  (tabela `wa_sessoes`: jid → etapa + timestamp, expira por
+  `sessao_minutos` de inatividade): fora da sessão toda mensagem é
+  ignorada em silêncio.
+  **Comportamento do bot = `whatsapp.json`** (carregado por `wa_cfg()`,
+  recarga automática por mtime): `trigger` (abre sessão), `menu`
+  (boas_vindas, título, `opcoes` com key/label/action),
+  `comandos` (nome → action + aliases), `respostas_automaticas`
+  (texto exato minúsculas → resposta) e `textos` (mensagens com
+  placeholders `{menu}` `{trigger}` `{nome}` `{unidade}` `{titulo}`
+  `{voto_label}` `{favor}` `{contra}` `{lista}` — `_wa_fmt`).
+  Resolução na sessão: tecla do menu > comando/alias > resposta
+  automática (`_wa_resolve`). Ações executáveis (fixas no código,
+  `_wa_dispatch`): `ocorrencia` (com texto registra na hora; sem
+  texto entra na etapa `aguarda_ocorrencia` e o próximo envio vira
+  o relato), `votacoes`, `votar` (mesmas regras do site: unidade
+  válida, não em atraso, proposta aberta, upsert), `menu`, `sair`.
+  Qualquer outra `action` é tratada como chave de `textos` —
+  resposta estática (comandos novos de texto puro nascem só de
+  config: `"action": "texto", "text": "..."`). Respostas por
   `_wa_reply` (best-effort, nunca derruba o webhook). Ignora
   fromMe/grupos/broadcast/não-texto.
   Livro de ocorrências: `/ocorrencia` (todos registram) → tabela

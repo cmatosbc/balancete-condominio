@@ -20,7 +20,7 @@ RUN apt-get update \
     && pip install --no-cache-dir flask gunicorn
 
 WORKDIR /app
-COPY extrair.py app.py index.html historico.html senha.js ./
+COPY extrair.py app.py index.html historico.html senha.js whatsapp.json ./
 COPY templates ./templates
 COPY --from=assets /build/static ./static
 COPY pdfs /seed/pdfs

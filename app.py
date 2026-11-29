@@ -634,19 +634,52 @@ def enviar_codigo_whatsapp_route(uid):
 
 # ---------------- WhatsApp: mensagens recebidas (webhook Evolution) ----------------
 
-WA_TRIGGER = 'ELITSPARK'
-WA_MENU = ("🤖 *Portaria virtual — Elit's Park*\n\n"
-           "1️⃣ Registrar ocorrência\n"
-           "2️⃣ Votações abertas\n"
-           "3️⃣ Votar numa proposta\n"
-           "4️⃣ Ajuda\n"
-           "0️⃣ Sair")
-WA_HELP = ("📖 *Comandos diretos* (dentro da sessão):\n"
-           "• *OCORRENCIA* <relato> — grava no livro\n"
-           "• *VOTACAO* — lista as votações abertas\n"
-           "• *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*\n"
-           "• *SAIR* ou *0* — fecha o menu\n\n"
-           "Fora da sessão o bot não responde — /ELITSPARK reabre.")
+# O comportamento do bot (trigger, menu, comandos/aliases, respostas
+# automáticas e todos os textos) é configurável em whatsapp.json —
+# as "actions" executáveis ficam no código (ocorrencia, votacoes,
+# votar, menu, sair); qualquer outra action vira chave de textos.
+
+WA_CFG_PATH = BASE / 'whatsapp.json'
+_WA_CFG = [0.0, {}]
+
+
+class _FmtDict(dict):
+    def __missing__(self, key):
+        return ''
+
+
+def wa_cfg():
+    """Config do bot (whatsapp.json) — cache com recarga se o mtime mudar.
+    Arquivo ausente/inválido → {} (o bot fica mudo)."""
+    try:
+        mt = os.path.getmtime(WA_CFG_PATH)
+    except OSError:
+        return {}
+    if mt != _WA_CFG[0]:
+        try:
+            _WA_CFG[1] = json.loads(WA_CFG_PATH.read_text(encoding='utf-8'))
+        except Exception:
+            _WA_CFG[1] = {}
+        _WA_CFG[0] = mt
+    return _WA_CFG[1]
+
+
+def _wa_txt(cfg, key):
+    return (cfg.get('textos') or {}).get(key) or ''
+
+
+def _wa_menu_text(cfg):
+    m = cfg.get('menu') or {}
+    itens = '\n'.join(o.get('label', '') for o in m.get('opcoes') or [])
+    return (m.get('titulo') or '🤖 *Menu*') + '\n' + itens
+
+
+def _wa_fmt(cfg, texto, **kw):
+    """Formata texto da config; {menu} e {trigger} disponíveis sempre,
+    chaves ausentes viram string vazia."""
+    kw.setdefault('menu', _wa_menu_text(cfg))
+    kw.setdefault('trigger', cfg.get('trigger') or 'ELITSPARK')
+    return (texto or '').format_map(_FmtDict(kw))
 
 
 def _wa_reply(number, texto):
@@ -657,15 +690,18 @@ def _wa_reply(number, texto):
         pass
 
 
-def _wa_sess(conn, jid):
+def _wa_sess(conn, jid, cfg):
     """Etapa da sessão aberta do remetente ('menu', 'aguarda_ocorrencia'),
-    ou None se não houver / se expirada (2h de inatividade)."""
+    ou None se não houver / se expirada (sessao_minutos de inatividade)."""
     row = conn.execute('SELECT etapa, aberta_em FROM wa_sessoes WHERE jid = ?',
                        (jid,)).fetchone()
     if not row:
         return None
-    if conn.execute("SELECT datetime('now','localtime') > datetime(?, '+2 hours')",
-                    (row[1],)).fetchone()[0]:
+    ttl = int(cfg.get('sessao_minutos') or 120)
+    exp = conn.execute(
+        "SELECT datetime('now','localtime') > datetime(?, ?)",
+        (row[1], f'+{ttl} minutes')).fetchone()[0]
+    if exp:
         conn.execute('DELETE FROM wa_sessoes WHERE jid = ?', (jid,))
         conn.commit()
         return None
@@ -682,42 +718,67 @@ def _wa_set(conn, jid, etapa):
     conn.commit()
 
 
-def _wa_nao_vinculado():
-    return ('⚠️ Seu número não está vinculado a uma unidade — '
-            'peça à administração para cadastrar seu telefone no perfil.\n\n'
-            '0 = sair')
+def _wa_opcao(cfg, t):
+    """Entrada igual a uma tecla do menu ('1' ou '1️⃣') → spec da opção."""
+    for o in (cfg.get('menu') or {}).get('opcoes') or []:
+        k = str(o.get('key', ''))
+        if t == k or t == k + '\ufe0f\u20e3':
+            return o
+    return None
 
 
-def _wa_votacoes(conn):
+def _wa_comando(cfg, up):
+    """Palavra de comando (ou alias) → spec de comandos{}."""
+    for nome, spec in (cfg.get('comandos') or {}).items():
+        if up == nome.upper() or up in [a.upper() for a in spec.get('aliases') or []]:
+            return spec
+    return None
+
+
+def _wa_resolve(cfg, t):
+    """Entrada da sessão → (action, spec, resto).
+    Ordem: tecla de menu > comando/alias > resposta automática."""
+    o = _wa_opcao(cfg, t)
+    if o:
+        return o.get('action'), o, ''
+    cmd, _, resto = t.partition(' ')
+    spec = _wa_comando(cfg, cmd.upper().strip('.,!;:*'))
+    if spec:
+        return spec.get('action'), spec, resto.strip()
+    resp = (cfg.get('respostas_automaticas') or {}).get(t.strip().lower())
+    if resp is not None:
+        return 'texto', {'text': resp}, ''
+    return None, None, resto.strip()
+
+
+def _wa_votacoes(conn, cfg):
     rows = conn.execute('SELECT id, titulo FROM propostas WHERE aberta = 1 '
                         'ORDER BY id').fetchall()
     if not rows:
-        return 'Nenhuma votação aberta no momento.\n\n0 = sair'
-    linhas = '\n'.join(f'*{i}* — {t}' for i, t in rows)
-    return (f'🗳️ *Votações abertas:*\n{linhas}\n\n'
-            f'Vote com *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*.\n0 = sair')
+        return _wa_fmt(cfg, _wa_txt(cfg, 'votacoes_vazio'))
+    lista = '\n'.join(f'*{i}* — {t}' for i, t in rows)
+    return _wa_fmt(cfg, _wa_txt(cfg, 'votacoes_header'), lista=lista)
 
 
-def _wa_votar(conn, resto, uid):
+def _wa_votar(conn, resto, uid, cfg):
     if not uid:
-        return _wa_nao_vinculado()
+        return _wa_fmt(cfg, _wa_txt(cfg, 'nao_vinculado'))
     m = resto.split()
     pid = int(m[0]) if m and m[0].isdigit() else 0
     op = m[1].upper() if len(m) > 1 else ''
     voto = 'favor' if op.startswith('F') else 'contra' if op.startswith('C') else ''
     if not pid or not voto:
-        return ('Formato: *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*. '
-                'Veja os números na opção 2.\n\n0 = sair')
+        return _wa_fmt(cfg, _wa_txt(cfg, 'voto_formato'))
     u = conn.execute('SELECT em_atraso FROM unidades WHERE unidade = ?',
                      (uid,)).fetchone()
     if u and u[0]:
-        return '🚫 Unidade em atraso — regularize com a administração para votar.\n\n0 = sair'
+        return _wa_fmt(cfg, _wa_txt(cfg, 'voto_atraso'))
     p = conn.execute('SELECT titulo, aberta FROM propostas WHERE id = ?',
                      (pid,)).fetchone()
     if not p:
-        return 'Proposta não encontrada — veja as abertas na opção 2.\n\n0 = sair'
+        return _wa_fmt(cfg, _wa_txt(cfg, 'voto_404'))
     if not p[1]:
-        return f'A votação *{p[0]}* já está encerrada.\n\n0 = sair'
+        return _wa_fmt(cfg, _wa_txt(cfg, 'voto_fechada'), titulo=p[0])
     conn.execute(
         """INSERT INTO votos(proposta_id, unidade, voto) VALUES (?,?,?)
            ON CONFLICT(proposta_id, unidade) DO UPDATE SET voto = excluded.voto""",
@@ -726,56 +787,52 @@ def _wa_votar(conn, resto, uid):
     f, c = conn.execute(
         "SELECT SUM(voto='favor'), SUM(voto='contra') FROM votos "
         'WHERE proposta_id = ?', (pid,)).fetchone()
-    return (f'✅ Voto *{"a favor" if voto == "favor" else "contra"}* '
-            f'de {uid} registrado na proposta *{p[0]}*.\n'
-            f'Placar: {f or 0}× favor · {c or 0}× contra.\n\n0 = sair')
+    return _wa_fmt(cfg, _wa_txt(cfg, 'voto_ok'),
+                   voto_label='a favor' if voto == 'favor' else 'contra',
+                   unidade=uid, titulo=p[0], favor=f or 0, contra=c or 0)
 
 
-def _wa_ocorrencia(conn, texto, uid, nome):
+def _wa_ocorrencia(conn, texto, uid, nome, cfg):
     if not uid:
-        return _wa_nao_vinculado()
+        return _wa_fmt(cfg, _wa_txt(cfg, 'nao_vinculado'))
     conn.execute('INSERT INTO ocorrencias(unidade, nome, categoria, texto) '
                  'VALUES (?,?,?,?)', (uid, nome or None, 'whatsapp', texto[:1000]))
     conn.commit()
-    return (f'✅ Ocorrência registrada no livro ({uid}) — '
-            f'a administração acompanha pelo painel.\n\n{WA_MENU}')
+    return _wa_fmt(cfg, _wa_txt(cfg, 'ocorrencia_ok'), unidade=uid)
 
 
-def _wa_menu(conn, t, uid, nome, reply_to):
-    """Entrada dentro de uma sessão aberta: número do menu ou comando direto."""
-    cmd, _, resto = t.partition(' ')
-    cmd = cmd.upper().strip('.,!;:*')
-    resto = resto.strip()
-    if t in ('1', '1️⃣') or cmd in ('OCORRENCIA', 'OCORRÊNCIA', 'RECLAMACAO',
-                                  'RECLAMAÇÃO') and not resto:
+def _wa_dispatch(conn, t, uid, nome, reply_to, cfg):
+    """Entrada dentro de uma sessão aberta → resposta (ou None)."""
+    action, spec, resto = _wa_resolve(cfg, t)
+    if action == 'sair':
+        conn.execute('DELETE FROM wa_sessoes WHERE jid = ?', (reply_to,))
+        conn.commit()
+        return _wa_fmt(cfg, _wa_txt(cfg, 'sair'))
+    if action == 'menu':
+        return _wa_menu_text(cfg)
+    if action == 'ocorrencia':
+        if resto:
+            return _wa_ocorrencia(conn, resto, uid, nome, cfg)
         if not uid:
-            return _wa_nao_vinculado()
+            return _wa_fmt(cfg, _wa_txt(cfg, 'nao_vinculado'))
         _wa_set(conn, reply_to, 'aguarda_ocorrencia')
-        return ('✍️ Envie agora o relato da ocorrência (texto livre).\n'
-                'SAIR = cancelar e fechar o menu.')
-    if cmd in ('OCORRENCIA', 'OCORRÊNCIA', 'RECLAMACAO', 'RECLAMAÇÃO'):
-        return _wa_ocorrencia(conn, resto, uid, nome)
-    if t in ('2', '2️⃣') or cmd in ('VOTACAO', 'VOTAÇÃO', 'VOTACOES',
-                                   'VOTAÇÕES', 'PAUTA', 'PROPOSTAS'):
-        return _wa_votacoes(conn)
-    if t in ('3', '3️⃣') or cmd == 'VOTAR' and not resto:
-        return ('Para votar, responda neste formato:\n'
-                '*VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*\n'
-                '(os números aparecem na opção 2)\n\n0 = sair')
-    if cmd == 'VOTAR':
-        return _wa_votar(conn, resto, uid)
-    if t in ('4', '4️⃣') or cmd in ('AJUDA', 'HELP', '?'):
-        return WA_HELP + '\n\n' + WA_MENU
-    if cmd in ('MENU', 'INICIO', 'INÍCIO'):
-        return WA_MENU
-    return ('Não entendi — digite o *número* da opção ou *SAIR*.\n\n' + WA_MENU)
+        return _wa_fmt(cfg, _wa_txt(cfg, 'prompt_ocorrencia'))
+    if action == 'votacoes':
+        return _wa_votacoes(conn, cfg)
+    if action == 'votar':
+        return _wa_votar(conn, resto, uid, cfg)
+    if action == 'texto':
+        return _wa_fmt(cfg, spec.get('text', ''), unidade=uid or '', nome=nome)
+    if action and action in (cfg.get('textos') or {}):
+        return _wa_fmt(cfg, _wa_txt(cfg, action), unidade=uid or '', nome=nome)
+    return _wa_fmt(cfg, _wa_txt(cfg, 'nao_entendi'))
 
 
 @app.post('/webhook/whatsapp')
 def webhook_whatsapp():
     """Endpoint do webhook da Evolution API (evento MESSAGES_UPSERT).
     Auth: header apikey = EVO_KEY (ou ?key=). O bot só responde dentro de
-    uma sessão: /ELITSPARK abre, SAIR/0 fecha, 2h de inatividade expira.
+    uma sessão — trigger/menu/comandos configurados em whatsapp.json.
     Fora da sessão, mensagens são ignoradas em silêncio."""
     if not evo_ok():
         return {'ok': False}, 404
@@ -808,27 +865,30 @@ def webhook_whatsapp():
     nome = (data.get('pushName') or '').strip()
     reply_to = digits or jid
     t = texto.strip()
+    cfg = wa_cfg()
     resposta = None
     try:
-        if t.lstrip('/').upper().strip('.,!;:*') == WA_TRIGGER:
+        trigger = (cfg.get('trigger') or 'ELITSPARK').upper()
+        if t.lstrip('/').upper().strip('.,!;:*') == trigger:
             _wa_set(conn, reply_to, 'menu')
-            resposta = (f'Olá{f" {nome}" if nome else ""}!'
-                        f'{f" Unidade {uid}." if uid else ""}\n\n' + WA_MENU)
+            resposta = _wa_fmt(
+                cfg,
+                (cfg.get('menu') or {}).get('boas_vindas') or 'Olá{nome}!{unidade}\n\n{menu}',
+                nome=f' {nome}' if nome else '',
+                unidade=f' Unidade {uid}.' if uid else '')
         else:
-            sess = _wa_sess(conn, reply_to)
+            sess = _wa_sess(conn, reply_to, cfg)
             if not sess:
                 pass  # fora de sessão → silêncio total
-            elif t.upper().strip('.,!;:*') in ('SAIR', 'EXIT', '0', '0️⃣'):
-                conn.execute('DELETE FROM wa_sessoes WHERE jid = ?', (reply_to,))
-                conn.commit()
-                resposta = ('✋ Menu fechado — suas mensagens voltam ao normal. '
-                            'Para reabrir: /ELITSPARK')
             elif sess == 'aguarda_ocorrencia':
-                resposta = (_wa_ocorrencia(conn, t, uid, nome)
-                            if uid else _wa_nao_vinculado())
-                _wa_set(conn, reply_to, 'menu')
+                action, _, _ = _wa_resolve(cfg, t)
+                if action == 'sair':
+                    resposta = _wa_dispatch(conn, t, uid, nome, reply_to, cfg)
+                else:
+                    resposta = _wa_ocorrencia(conn, t, uid, nome, cfg)
+                    _wa_set(conn, reply_to, 'menu')
             else:
-                resposta = _wa_menu(conn, t, uid, nome, reply_to)
+                resposta = _wa_dispatch(conn, t, uid, nome, reply_to, cfg)
     except Exception:
         resposta = None
     if resposta:

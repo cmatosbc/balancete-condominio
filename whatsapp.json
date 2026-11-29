@@ -1,0 +1,47 @@
+{
+  "_doc": {
+    "como_funciona": "Fora de sessão o bot ignora TUDO. 'trigger' abre a sessão e mostra 'menu'. Uma ação 'sair' fecha. Sessão expira após 'sessao_minutos' sem mensagens.",
+    "resolucao": "Dentro da sessão, a entrada do morador resolve nesta ordem: (1) tecla de 'menu.opcoes', (2) comando/alias de 'comandos', (3) chave de 'respostas_automaticas' (texto exato, minúsculas).",
+    "acoes": "Ações com lógica (implementadas no app.py): 'ocorrencia' (com texto junto registra; sem texto pede o relato no próximo envio), 'votacoes' (lista abertas do banco), 'votar' (VOTAR <n> FAVOR|CONTRA), 'menu' (reexibe), 'sair' (fecha sessão). Qualquer outro valor de 'action' é tratado como chave de 'textos' — resposta estática. Use 'texto' + campo 'text' para resposta inline.",
+    "placeholders": "Nos textos: {menu} (menu renderizado), {trigger} (comando de abertura), {nome} (pushName do WhatsApp), {unidade} (unidade do telefone). Nas respostas de voto: {titulo} {voto_label} {favor} {contra}. Em votacoes_header: {lista}. Chaves ausentes viram texto vazio.",
+    "novo_comando_estatico": "Para um comando que só responde texto: adicione em 'comandos' — ex.: \"SINDICO\": {\"action\": \"texto\", \"text\": \"Síndico: (19) 9...\"}."
+  },
+  "trigger": "ELITSPARK",
+  "sessao_minutos": 120,
+  "menu": {
+    "boas_vindas": "Olá{nome}!{unidade}\n\n{menu}",
+    "titulo": "🤖 *Portaria virtual — Elit's Park*\n",
+    "opcoes": [
+      {"key": "1", "label": "1️⃣ Registrar ocorrência", "action": "ocorrencia"},
+      {"key": "2", "label": "2️⃣ Votações abertas", "action": "votacoes"},
+      {"key": "3", "label": "3️⃣ Votar numa proposta", "action": "ajuda_voto"},
+      {"key": "4", "label": "4️⃣ Ajuda", "action": "ajuda"},
+      {"key": "0", "label": "0️⃣ Sair", "action": "sair"}
+    ]
+  },
+  "comandos": {
+    "OCORRENCIA": {"action": "ocorrencia", "aliases": ["OCORRÊNCIA", "RECLAMACAO", "RECLAMAÇÃO"]},
+    "VOTACAO": {"action": "votacoes", "aliases": ["VOTAÇÃO", "VOTACOES", "VOTAÇÕES", "PAUTA", "PROPOSTAS"]},
+    "VOTAR": {"action": "votar"},
+    "AJUDA": {"action": "ajuda", "aliases": ["HELP", "?"]},
+    "MENU": {"action": "menu", "aliases": ["INICIO", "INÍCIO"]},
+    "SAIR": {"action": "sair", "aliases": ["0", "EXIT"]}
+  },
+  "respostas_automaticas": {},
+  "textos": {
+    "ajuda": "📖 *Comandos diretos* (dentro da sessão):\n• *OCORRENCIA* <relato> — grava no livro\n• *VOTACAO* — lista as votações abertas\n• *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*\n• *SAIR* ou *0* — fecha o menu\n\nFora da sessão o bot não responde — /{trigger} reabre.\n\n{menu}",
+    "sair": "✋ Menu fechado — suas mensagens voltam ao normal. Para reabrir: /{trigger}",
+    "nao_vinculado": "⚠️ Seu número não está vinculado a uma unidade — peça à administração para cadastrar seu telefone no perfil.\n\n0 = sair",
+    "nao_entendi": "Não entendi — digite o *número* da opção ou *SAIR*.\n\n{menu}",
+    "prompt_ocorrencia": "✍️ Envie agora o relato da ocorrência (texto livre).\nSAIR = cancelar e fechar o menu.",
+    "ocorrencia_ok": "✅ Ocorrência registrada no livro ({unidade}) — a administração acompanha pelo painel.\n\n{menu}",
+    "votacoes_header": "🗳️ *Votações abertas:*\n{lista}\n\nVote com *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*.\n0 = sair",
+    "votacoes_vazio": "Nenhuma votação aberta no momento.\n\n0 = sair",
+    "ajuda_voto": "Para votar, responda neste formato:\n*VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*\n(os números aparecem na opção 2)\n\n0 = sair",
+    "voto_formato": "Formato: *VOTAR <n> FAVOR* ou *VOTAR <n> CONTRA*. Veja os números na opção 2.\n\n0 = sair",
+    "voto_atraso": "🚫 Unidade em atraso — regularize com a administração para votar.\n\n0 = sair",
+    "voto_404": "Proposta não encontrada — veja as abertas na opção 2.\n\n0 = sair",
+    "voto_fechada": "A votação *{titulo}* já está encerrada.\n\n0 = sair",
+    "voto_ok": "✅ Voto *{voto_label}* de {unidade} registrado na proposta *{titulo}*.\nPlacar: {favor}× favor · {contra}× contra.\n\n0 = sair"
+  }
+}

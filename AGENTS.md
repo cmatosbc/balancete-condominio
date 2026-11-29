@@ -177,6 +177,10 @@ iterar local sem rebuildar a imagem.
 
 ## Deploy automatizado
 
+Guia completo ponta a ponta: **`DEPLOY.md`** (Oracle Always Free,
+firewall dupla camada, DNS, Evolution, secrets do GitHub, validação,
+backup).
+
 `.github/workflows/deploy.yml`: push na `main` → SSH na VM (secrets
 `DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_SSH_KEY`/`DEPLOY_DIR`) →
 `git pull && docker compose --profile whatsapp up -d --build`.

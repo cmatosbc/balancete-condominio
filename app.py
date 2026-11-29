@@ -10,10 +10,13 @@ Variáveis de ambiente obrigatórias:
 Dev:   python3 app.py
 Prod:  gunicorn -b 0.0.0.0:8000 -w 2 app:app
 """
+import csv
 import hashlib
 import hmac
+import io
 import json
 import os
+import re
 import secrets
 import smtplib
 import urllib.parse
@@ -922,6 +925,71 @@ def enviar_codigos_email():
             fail += 1
     return {'ok': True,
             'msg': f'{sent} código(s) enviado(s)' + (f', {fail} falha(s)' if fail else '')}
+
+
+@app.post('/admin/unidades/contatos')
+@need_admin
+def importar_contatos():
+    """Importação em massa de contatos via CSV — uma linha por unidade:
+    `unidade,email,telefone` (aceita `;` — Excel BR — e coluna opcional
+    `nome`, ignorada). Envie multipart `arquivo`, campo `csv` ou JSON
+    {"csv": "..."}. Célula vazia NÃO altera o campo; telefone é
+    normalizado via norm_fone; unidade precisa existir. Retorna
+    resumo + erros por linha."""
+    raw = None
+    f = request.files.get('arquivo')
+    if f:
+        raw = f.read().decode('utf-8-sig', errors='replace')
+    elif request.form.get('csv'):
+        raw = request.form['csv']
+    elif request.is_json:
+        raw = (request.get_json(silent=True) or {}).get('csv')
+    if not raw or not raw.strip():
+        return {'ok': False,
+                'msg': 'Envie o CSV — formato: unidade,email,telefone '
+                       '(uma linha por unidade).'}, 400
+    sep = ';' if raw.split('\n', 1)[0].count(';') > raw.split('\n', 1)[0].count(',') else ','
+    conn = odb()
+    ok = puladas = 0
+    erros = []
+    for n, row in enumerate(csv.reader(io.StringIO(raw), delimiter=sep), 1):
+        cells = [(c or '').strip() for c in row]
+        if not any(cells):
+            continue
+        uid = cells[0].upper()
+        if not re.match(r'^[A-Z]{1,3}\d+-\d+$', uid):
+            if n == 1:
+                continue  # cabeçalho (unidade,email,telefone…)
+            erros.append(f'linha {n}: "{cells[0] or "?"}" não é uma unidade')
+            continue
+        if not conn.execute('SELECT 1 FROM unidades WHERE unidade = ?',
+                            (uid,)).fetchone():
+            erros.append(f'linha {n}: unidade "{cells[0] or "?"}" não existe')
+            continue
+        email = cells[1] if len(cells) > 1 else ''
+        tel = cells[2] if len(cells) > 2 else ''
+        if email and '@' not in email:
+            erros.append(f'linha {n} ({uid}): e-mail "{email}" inválido')
+            continue
+        fone = norm_fone(tel) if tel else ''
+        if tel and not fone:
+            erros.append(f'linha {n} ({uid}): telefone "{tel}" inválido')
+            continue
+        if not email and not fone:
+            puladas += 1
+            continue
+        if email:
+            conn.execute('UPDATE unidades SET email = ? WHERE unidade = ?',
+                         (email, uid))
+        if fone:
+            conn.execute('UPDATE unidades SET telefone = ? WHERE unidade = ?',
+                         (fone, uid))
+        ok += 1
+    conn.commit()
+    resumo = (f'{ok} unidade(s) atualizada(s)'
+              + (f', {puladas} linha(s) vazia(s) ignorada(s)' if puladas else ''))
+    return {'ok': True, 'msg': resumo,
+            'atualizadas': ok, 'erros': erros}
 
 
 # ---------------- propostas & votação ----------------

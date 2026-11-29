@@ -82,6 +82,12 @@
    <button class="ep-btn-ghost ep-btn-xs" id="codBtn">Gerar códigos pendentes</button>
    <button class="ep-btn-ghost ep-btn-xs" id="mailBtn">Enviar códigos por e-mail</button>
   </div>
+  <div class="mt-2.5 flex flex-wrap items-center gap-2.5">
+   <label class="ep-btn-ghost ep-btn-xs cursor-pointer">Importar CSV de contatos
+    <input type="file" id="csvFile" accept=".csv,.txt" class="hidden"></label>
+   <span class="text-[11px] text-slate-500">formato: <code class="font-mono">unidade,email,telefone</code> — uma linha por unidade (aceita <code>;</code> do Excel)</span>
+   <span class="text-[11.5px]" id="csvOut"></span>
+  </div>
   <div id="codOut" class="mt-3 hidden">
    <div class="ep-sec-t">Códigos gerados — copie e distribua (não ficam salvos em texto puro)</div>
    <textarea readonly id="codTxt" class="ep-input h-[170px] font-mono text-[11.5px]"></textarea></div>
@@ -392,6 +398,23 @@ $('mailBtn').addEventListener('click', async () => {
     toast(j.msg || 'Erro ao enviar.', !r.ok || !j.ok);
     if (r.ok && j.ok) await resumo();
   } catch (err) { toast(err.message || 'Falha ao enviar códigos.', true); }
+});
+$('csvFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('arquivo', f);
+  try {
+    const r = await fetch('/admin/unidades/contatos', { method: 'POST', body: fd });
+    const j = await r.json();
+    if (!r.ok || !j.ok) { toast(j.msg || 'Erro na importação.', true); return; }
+    const det = j.erros && j.erros.length ? ` — ${j.erros.length} erro(s): ${j.erros.slice(0, 3).join('; ')}` : '';
+    $('csvOut').textContent = (j.msg || 'Importado.') + det;
+    $('csvOut').className = 'text-[11.5px] ' + (j.erros && j.erros.length ? 'text-amber-300' : 'text-emerald-300');
+    toast(j.msg || 'Contatos importados.');
+    await resumo();
+  } catch (err) { toast(err.message || 'Falha ao importar CSV.', true); }
 });
 
 const drop = $('drop'), fileInp = $('fileInp'), st = $('upStatus');

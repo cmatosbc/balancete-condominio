@@ -66,6 +66,13 @@ build (não é mais CSS escrito à mão).
   Telefone: `unidades.telefone` guarda dígitos `55+DDD+número`
   (`norm_fone`/`fmt_fone` no app.py); morador edita o próprio contato
   em `/perfil` (`POST /perfil/contato` — própria unidade ou admin).
+  Contatos em massa: `POST /admin/unidades/contatos` recebe CSV
+  (multipart `arquivo`, form `csv` ou JSON) no formato
+  `unidade,email,telefone` — detecta `;` (Excel BR), pula cabeçalho
+  (1ª célula fora do padrão de unidade), célula vazia NÃO altera o
+  campo, unidade inválida/e-mail sem @/telefone não normalizável viram
+  erro por linha no resumo. UI: "Importar CSV de contatos" no topo do
+  mapa do `/admin`.
   WhatsApp: `POST /admin/unidade/<id>/whatsapp/enviar` envia código
   temporário via Evolution API self-hosted (env `EVO_URL/KEY/INSTANCE`,
   endpoint `/message/sendText/{instance}` — body `{number, text}`;

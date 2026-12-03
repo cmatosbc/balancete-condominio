@@ -12,15 +12,23 @@ on:
     paths-ignore:
       - 'pdfs/**'        # balancetes novos não re-deployam (só mudam dados.js)
       - 'dados.js'
-      - 'AGENTS.md'
-      - 'README.md'
+      - '**.md'          # docs não afetam runtime
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
+      - name: Deploy configurado?
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::notice::Secrets DEPLOY_* ausentes — deploy ainda não configurado. Pulando."
+            exit 0
+          fi
       - name: SSH → pull + rebuild
+        if: env.DEPLOY_HOST != ''
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.DEPLOY_HOST }}

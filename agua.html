@@ -316,7 +316,7 @@ if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = 
 if (document.cookie.indexOf('cond_role=admin') >= 0) $('navAdmin').style.display = '';
 $('modelNote').innerHTML = `Como o modelo calcula: sua <b class="font-semibold text-slate-200">água atual</b> é a taxa × (água ÷ rateio), pela fração ideal — não uma divisão flat.
   Após individualizar: <b class="font-semibold text-slate-200">conta SEMAE individual</b> (nunca abaixo do mínimo de ~R$ 67, até 10 m³) <b class="font-semibold text-slate-200">+ água das áreas comuns</b> que permanece na taxa.
-  Detalhe favorável não modelado: o hidrômetro único do prédio paga as faixas tarifárias mais caras; contas individuais caem nas faixas baratas — a economia real tende a ser <i>maior</i> que a simulada.
+  Verificado na Res. ARES-PCJ 638/2025: a fatura única do prédio já aplica a tabela <b class="font-semibold text-slate-200">residencial escalada pelas 144 economias</b> — não há ganho de faixa tarifária com a individualização; a economia vem do consumo individual cair ao piso e da redução comportamental.
   Perfis são % abaixo da média de consumo; resultados são estimativas para discussão em assembleia, não garantia.`;
 $('footer').textContent = `Fonte: ${mesKeys.length} balancetes reais (${DB.meses[mesKeys[0]].mesLabel} → ${DB.meses[mesKeys[mesKeys.length - 1]].mesLabel}) · tarifas SEMAE Res. ARES-PCJ 638/2025 · premissas editáveis`;
 render();

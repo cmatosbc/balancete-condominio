@@ -10,8 +10,17 @@ build (não é mais CSS escrito à mão).
 - `index.html` — dashboard do mês. Aceita `?mes=AAAA-MM` (padrão: mais recente)
 - `historico.html` — histórico: evolução da água, receitas×despesas,
   composição das despesas, inadimplência e insights automáticos.
-  As duas páginas são 100% estáticas (Pages/`file://`) e consomem o CSS
-  compilado + `dados.js` — sem Jinja nem toolchain no runtime.
+- `agua.html` — simulador de retorno da individualização da água
+  (port client-side do app Replit `agua/`): premissas pré-preenchidas
+  com Σ `meses[*].agua` do `dados.js`, 2 cenários (consumo individual
+  e +redução global), 3 orçamentos de obra e 5 perfis de consumo
+  editáveis. Conta: `rateio_unid = (Σágua/meses)/unidades`;
+  `conta_nova = rateio_unid×(1-red_global)×(1-perfil)`;
+  `retorno_meses = (obra/unidades)/(rateio_unid-conta_nova)`.
+  As três páginas são 100% estáticas (Pages/`file://`) e consomem o CSS
+  compilado + `dados.js` — sem Jinja nem toolchain no runtime. Páginas
+  novas precisam entrar na tupla `STATIC` do app.py e nas duas linhas
+  `COPY` do Dockerfile.
 - `templates/` — templates Jinja das telas Flask (`base.html` + nav
   `_nav.html` + login/ocorrencia/perfil/propostas/trocar/erro403/admin).
   Todo HTML de rota vive aqui — `app.py` só tem lógica/rotas e chama

@@ -5,3 +5,4 @@ balancetes.db*
 data/
 node_modules/
 .env
+agua/

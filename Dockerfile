@@ -5,7 +5,7 @@ COPY package.json package-lock.json tailwind.config.js ./
 RUN npm ci --no-audit --no-fund
 COPY src ./src
 COPY templates ./templates
-COPY index.html historico.html ./
+COPY index.html historico.html agua.html ./
 COPY static/js ./static/js
 RUN npx tailwindcss -i src/input.css -o static/css/theme.css --minify \
  && mkdir -p static/vendor \
@@ -20,7 +20,7 @@ RUN apt-get update \
     && pip install --no-cache-dir flask gunicorn
 
 WORKDIR /app
-COPY extrair.py app.py index.html historico.html senha.js whatsapp.json ./
+COPY extrair.py app.py index.html historico.html agua.html senha.js whatsapp.json ./
 COPY templates ./templates
 COPY --from=assets /build/static ./static
 COPY pdfs /seed/pdfs

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<script src="senha.js"></script>
+<title>Condomínio Elit's Park — Simulador de água individualizada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/theme.css">
+</head>
+<body>
+<nav class="ep-topnav sticky top-0 z-[60] mx-auto mt-3 mb-6 flex max-w-[1120px] flex-wrap items-center justify-center gap-1.5 px-2 py-2 shadow-card">
+  <a class="ep-navlink" href="index.html">← Mês</a>
+  <a class="ep-navlink" href="historico.html">Histórico</a>
+  <span class="ep-navlink-on">Água 💧</span>
+  <a class="ep-navlink" href="/ocorrencia" id="navOcorr" style="display:none">Ocorrência</a>
+  <a class="ep-navlink" href="/propostas" id="navProp" style="display:none">Votações</a>
+  <a class="ep-navlink" href="/perfil" id="navPerfil" style="display:none">Perfil</a>
+  <a class="ep-navlink" href="/admin" id="navAdmin" style="display:none">Admin</a>
+  <a class="ep-navlink" href="#" title="Sair" onclick="if(document.cookie.indexOf('cond_app=1')>=0){location.href='/logout'}else{localStorage.removeItem('cond_acesso_v1');location.reload()};return false">🔒</a>
+</nav>
+<div class="mx-auto max-w-[1120px] px-4 pb-16">
+
+  <header class="mb-8">
+    <div class="ep-chip mb-4 !text-xs tracking-[.14em]">Simulador · decisão com números à vista</div>
+    <h1 class="ep-title text-[clamp(28px,4vw,42px)] font-extrabold">Individualizar a água <span class="ep-grad">compensa?</span></h1>
+    <div class="ep-mut mt-2.5 text-[15px]" id="headerSub">Ajuste as premissas da assembleia e veja a economia estimada e o prazo de retorno da obra por unidade.</div>
+  </header>
+
+  <div class="grid items-start gap-5 lg:grid-cols-[360px_1fr]">
+
+    <!-- ============ PREMISSAS ============ -->
+    <aside class="ep-card lg:sticky lg:top-[76px]">
+      <div class="ep-kpi-l mb-1.5">Dados do condomínio</div>
+      <p class="mb-5 text-[12.5px] leading-relaxed text-slate-400">Pré-preenchido com os balancetes reais — edite à vontade, a simulação recalcula sozinha.</p>
+
+      <div class="ep-kpi-l mb-2.5">Conta de água</div>
+      <div class="grid gap-2.5">
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inTotal">Total pago no período
+          <span class="ep-inpwrap"><span>R$</span><input id="inTotal" inputmode="decimal" autocomplete="off"></span></label>
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inMeses">Período apurado
+          <span class="ep-inpwrap"><input id="inMeses" inputmode="numeric" autocomplete="off"><span>meses</span></span></label>
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inUnid">Unidades
+          <span class="ep-inpwrap"><input id="inUnid" inputmode="numeric" autocomplete="off"><span>unid.</span></span></label>
+      </div>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Cenário de redução global</div>
+      <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inReduc">Redução do consumo do prédio
+        <span class="ep-inpwrap"><input id="inReduc" inputmode="decimal" autocomplete="off"><span>%</span></span></label>
+      <p class="mt-1.5 text-[11.5px] text-slate-500">Após individualizar, o consumo total tende a cair (vazamentos aparecem, desperdício some).</p>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Custo total da obra <span class="font-normal text-slate-500">· compare orçamentos</span></div>
+      <div class="grid gap-2.5" id="investFields"></div>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Perfis de consumo <span class="font-normal text-slate-500">· % abaixo da média</span></div>
+      <div class="grid grid-cols-2 gap-2.5" id="profileFields"></div>
+    </aside>
+
+    <!-- ============ RESULTADOS ============ -->
+    <section class="grid gap-5">
+
+      <section class="ep-hero">
+        <div class="mb-5 flex flex-wrap items-end gap-3">
+          <label class="text-[11.5px] font-semibold uppercase tracking-[.1em] text-slate-400">Cenário
+            <select id="selCenario" class="ep-input-sm mt-1.5 block w-56"></select></label>
+          <label class="text-[11.5px] font-semibold uppercase tracking-[.1em] text-slate-400">Perfil
+            <select id="selPerfil" class="ep-input-sm mt-1.5 block w-56"></select></label>
+          <label class="text-[11.5px] font-semibold uppercase tracking-[.1em] text-slate-400">Obra
+            <select id="selObra" class="ep-input-sm mt-1.5 block w-44"></select></label>
+        </div>
+        <div class="grid items-center gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <div class="ep-kpi-l">Economia mensal estimada</div>
+            <div class="ep-hero-big"><small class="text-xl font-bold">R$</small> <span id="bigEco">–</span></div>
+            <div class="max-w-[560px] text-sm leading-relaxed text-slate-400" id="spotCaption"></div>
+          </div>
+          <div class="grid gap-3">
+            <div class="ep-wstat"><div class="k">Nova conta de água</div><div class="v" id="wsConta">–</div><div class="d" id="wsContaD">–</div></div>
+            <div class="ep-wstat"><div class="k">Custo da obra por unidade</div><div class="v" id="wsCusto">–</div><div class="d" id="wsCustoD">–</div></div>
+            <div class="ep-wstat !border-brand-400/40 !bg-brand-400/10"><div class="k">Retorno do investimento</div><div class="v" id="wsRet">–</div><div class="d" id="wsRetD">–</div></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+        <div class="ep-kpi"><div class="ep-kpi-l">Média mensal do prédio</div><div class="ep-kpi-v tabular-nums" id="kMedia">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kMediaD"></div></div>
+        <div class="ep-kpi"><div class="ep-kpi-l">Rateio médio por unidade</div><div class="ep-kpi-v tabular-nums" id="kUnit">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kUnitD"></div></div>
+        <div class="ep-kpi"><div class="ep-kpi-l">Base de cálculo</div><div class="ep-kpi-v tabular-nums" id="kBase">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kBaseD"></div></div>
+      </div>
+
+      <div id="scenarioTables" class="grid gap-5"></div>
+
+      <div class="ep-note2">Os perfis representam unidades que consomem abaixo da média do condomínio (morador econômico paga sua própria conta). Resultados são estimativas para apoiar a discussão em assembleia — não garantia de economia.</div>
+    </section>
+  </div>
+
+  <footer class="mt-11 text-center text-xs text-slate-500" id="footer"></footer>
+</div>
+
+<script src="dados.js"></script>
+<script>
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const DEC = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NUM = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DB = window.DADOS;
+
+const N_INVEST = 3, N_PROFILES = 5;
+const mesKeys = Object.keys(DB.meses).sort();
+
+/* ---------- premissas (pré-preenchidas com dados reais) ---------- */
+const realTotal = mesKeys.reduce((s, k) => s + (DB.meses[k].agua || 0), 0);
+const defaults = {
+  total: realTotal,
+  meses: mesKeys.length,
+  unidades: DB.unidades || 144,
+  reducao: 15,
+  investimentos: [80000, 100000, 150000],
+  perfis: [20, 30, 40, 50, 60],
+};
+
+/* monta os campos variáveis */
+$('investFields').innerHTML = defaults.investimentos.map((v, i) => `
+  <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400">
+    <span><span class="ep-chip !px-1.5 !py-0.5 mr-1 !text-[10px]">${String(i + 1).padStart(2, '0')}</span> Opção de obra</span>
+    <span class="ep-inpwrap"><span>R$</span><input class="inv" inputmode="decimal" autocomplete="off" data-i="${i}"></span>
+  </label>`).join('');
+$('profileFields').innerHTML = defaults.perfis.map((v, i) => `
+  <label class="flex items-center justify-between gap-2 text-[12.5px] text-slate-400">
+    <span class="shrink-0">${v}%</span>
+    <span class="ep-inpwrap"><input class="prf" inputmode="decimal" autocomplete="off" data-i="${i}"><span>%</span></span>
+  </label>`).join('');
+
+const parseNum = el => Number(String(el.value).replace(/\./g, '').replace(',', '.')) || 0;
+const setNum = (el, v, dec = 2) => { el.value = NUM.format(v); };
+
+/* preencher defaults */
+setNum($('inTotal'), defaults.total);
+$('inMeses').value = defaults.meses;
+$('inUnid').value = defaults.unidades;
+setNum($('inReduc'), defaults.reducao, 0);
+document.querySelectorAll('.inv').forEach((el, i) => setNum(el, defaults.investimentos[i]));
+document.querySelectorAll('.prf').forEach((el, i) => setNum(el, defaults.perfis[i], 0));
+
+function premissas() {
+  return {
+    total: parseNum($('inTotal')),
+    meses: Math.max(1, Math.round(parseNum($('inMeses')) || 1)),
+    unidades: Math.max(1, Math.round(parseNum($('inUnid')) || 1)),
+    reducao: Math.min(100, Math.max(0, parseNum($('inReduc')))) / 100,
+    investimentos: [...document.querySelectorAll('.inv')].map(parseNum),
+    perfis: [...document.querySelectorAll('.prf')].map(el => Math.min(100, Math.max(0, parseNum(el))) / 100),
+  };
+}
+
+/* ---------- cálculo (mesma matemática do simulador Replit) ---------- */
+function calcular(p) {
+  const mediaMes = p.total / p.meses;
+  const unitMedia = mediaMes / p.unidades;
+  const cenarios = [
+    { key: 'individual', titulo: 'Apenas consumo individual', red: 0 },
+    { key: 'global', titulo: `Com redução de ${DEC.format(p.reducao * 100)}% no prédio`, red: p.reducao },
+  ].map(c => ({
+    ...c,
+    rows: p.perfis.map(perfil => {
+      const conta = unitMedia * (1 - c.red) * (1 - perfil);
+      const economia = unitMedia - conta;
+      return {
+        perfil, conta, economia,
+        retornos: p.investimentos.map(inv => {
+          const porUnid = inv / p.unidades;
+          const meses = economia > 0 ? porUnid / economia : null;
+          return { inv, porUnid, meses, anos: meses != null ? meses / 12 : null };
+        }),
+      };
+    }),
+  }));
+  return { mediaMes, unitMedia, cenarios };
+}
+
+/* ---------- render ---------- */
+const lblPerfil = p => `${DEC.format(p * 100).replace(',0', '')}% abaixo da média`;
+let ultimo = null;
+
+function render() {
+  const p = premissas();
+  const r = calcular(p);
+  ultimo = { p, r };
+
+  $('kMedia').textContent = BRL.format(r.mediaMes);
+  $('kMediaD').textContent = `${BRL.format(p.total)} ÷ ${p.meses} meses`;
+  $('kUnit').textContent = BRL.format(r.unitMedia);
+  $('kUnitD').textContent = `média entre ${p.unidades} unidades`;
+  $('kBase').textContent = `${p.meses} meses`;
+  $('kBaseD').textContent = mesKeys.length ? `balancetes ${DB.meses[mesKeys[0]].mesLabel.split('/')[0]}/${mesKeys[0].slice(0,4)} → ${DB.meses[mesKeys[mesKeys.length-1]].mesLabel}` : 'valores editados manualmente';
+
+  // selects (preserva seleção)
+  const prevC = $('selCenario').value, prevP = $('selPerfil').value, prevO = $('selObra').value;
+  $('selCenario').innerHTML = r.cenarios.map((c, i) => `<option value="${i}">${esc(c.titulo)}</option>`).join('');
+  $('selPerfil').innerHTML = p.perfis.map((f, i) => `<option value="${i}">${esc(lblPerfil(f))}</option>`).join('');
+  $('selObra').innerHTML = p.investimentos.map((v, i) => `<option value="${i}">${esc(BRL.format(v))}</option>`).join('');
+  if (r.cenarios[prevC]) $('selCenario').value = prevC;
+  if (p.perfis[prevP] != null) $('selPerfil').value = prevP;
+  if (p.investimentos[prevO] != null) $('selObra').value = prevO;
+
+  spotlight();
+  tabelas();
+}
+
+function selData() {
+  const ci = +$('selCenario').value || 0, pi = +$('selPerfil').value || 0, oi = +$('selObra').value || 0;
+  const cen = ultimo.r.cenarios[ci] || ultimo.r.cenarios[0];
+  const row = cen.rows[pi] || cen.rows[0];
+  const ret = row.retornos[oi] || row.retornos[0];
+  return { cen, row, ret };
+}
+
+function spotlight() {
+  const { cen, row, ret } = selData();
+  const temEco = row.economia > 0;
+  $('bigEco').textContent = temEco ? NUM.format(row.economia) : '0,00';
+  $('spotCaption').innerHTML = `${esc(cen.titulo)} · <b class="font-semibold text-slate-200">${esc(lblPerfil(row.perfil))}</b> — estimativa por unidade.`;
+  $('wsConta').textContent = BRL.format(row.conta);
+  $('wsContaD').textContent = `média atual: ${BRL.format(ultimo.r.unitMedia)}`;
+  $('wsCusto').textContent = BRL.format(ret.porUnid);
+  $('wsCustoD').textContent = `obra total de ${BRL.format(ret.inv)}`;
+  if (temEco && ret.meses != null && isFinite(ret.meses)) {
+    $('wsRet').textContent = `${DEC.format(ret.meses)} meses`;
+    $('wsRetD').textContent = `≈ ${DEC.format(ret.anos)} anos para a obra se pagar`;
+  } else {
+    $('wsRet').textContent = 'sem retorno';
+    $('wsRetD').textContent = 'sem economia neste perfil';
+  }
+}
+
+function cellPayback(ret) {
+  if (ret.meses == null || !isFinite(ret.meses)) return `<span class="text-slate-500">—</span>`;
+  return `<b class="tabular-nums">${DEC.format(ret.meses)}</b> <span class="text-slate-500">m</span><span class="block text-[11px] tabular-nums text-slate-500">${DEC.format(ret.anos)} anos</span>`;
+}
+
+function tabelas() {
+  const { p, r } = ultimo;
+  const ci = +$('selCenario').value || 0, pi = +$('selPerfil').value || 0;
+  $('scenarioTables').innerHTML = r.cenarios.map((cen, ci2) => `
+    <article class="ep-card ${ci2 === ci ? '!border-brand-400/40' : ''}">
+      <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="ep-title text-[15px]">${esc(cen.titulo)}</h3>
+        <span class="text-[12px] text-slate-500">${p.investimentos.length} ${p.investimentos.length === 1 ? 'opção' : 'opções'} de obra · retorno em meses/anos</span>
+      </div>
+      <div class="ep-tablewrap"><table class="ep-table">
+        <thead><tr><th class="!text-left">Perfil</th><th>Nova conta</th><th>Economia/mês</th>${p.investimentos.map(v => `<th>${esc(BRL.format(v))}</th>`).join('')}</tr></thead>
+        <tbody>${cen.rows.map((row, pi2) => `
+          <tr class="${ci2 === ci && pi2 === pi ? 'bg-brand-400/10' : ''}">
+            <td class="!text-left"><button type="button" class="ep-btn-ghost ep-btn-xs" data-c="${ci2}" data-p="${pi2}">${esc(lblPerfil(row.perfil))}</button></td>
+            <td class="tabular-nums">${esc(BRL.format(row.conta))}</td>
+            <td class="tabular-nums ${row.economia > 0 ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">${esc(BRL.format(row.economia))}</td>
+            ${row.retornos.map(cellPayback).map(h => `<td>${h}</td>`).join('')}
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </article>`).join('');
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('input', e => { if (e.target.closest('aside input')) render(); });
+['selCenario', 'selPerfil', 'selObra'].forEach(id => $(id).addEventListener('change', () => { spotlight(); tabelas(); }));
+$('scenarioTables').addEventListener('click', e => {
+  const b = e.target.closest('[data-c][data-p]');
+  if (!b) return;
+  $('selCenario').value = b.dataset.c; $('selPerfil').value = b.dataset.p;
+  spotlight(); tabelas();
+});
+
+/* ---------- init ---------- */
+if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = ''; $('navProp').style.display = ''; $('navPerfil').style.display = ''; }
+if (document.cookie.indexOf('cond_role=admin') >= 0) $('navAdmin').style.display = '';
+$('footer').textContent = `Fonte: ${mesKeys.length} balancetes reais (${DB.meses[mesKeys[0]].mesLabel} → ${DB.meses[mesKeys[mesKeys.length - 1]].mesLabel}) · premissas editáveis`;
+render();
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@
   <header class="mb-8">
     <div class="ep-chip mb-4 !text-xs tracking-[.14em]">Simulador · decisão com números à vista</div>
     <h1 class="ep-title text-[clamp(28px,4vw,42px)] font-extrabold">Individualizar a água <span class="ep-grad">compensa?</span></h1>
-    <div class="ep-mut mt-2.5 text-[15px]" id="headerSub">Ajuste as premissas da assembleia e veja a economia estimada e o prazo de retorno da obra por unidade.</div>
+    <div class="ep-mut mt-2.5 text-[15px]" id="headerSub">Informe a taxa do seu boleto — o cálculo usa sua fração ideal, o piso tarifário da SEMAE e a água que permanece nas áreas comuns.</div>
   </header>
 
   <div class="grid items-start gap-5 lg:grid-cols-[360px_1fr]">
@@ -37,7 +37,7 @@
       <div class="ep-kpi-l mb-1.5">Dados do condomínio</div>
       <p class="mb-5 text-[12.5px] leading-relaxed text-slate-400">Pré-preenchido com os balancetes reais — edite à vontade, a simulação recalcula sozinha.</p>
 
-      <div class="ep-kpi-l mb-2.5">Conta de água</div>
+      <div class="ep-kpi-l mb-2.5">Conta de água do prédio</div>
       <div class="grid gap-2.5">
         <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inTotal">Total pago no período
           <span class="ep-inpwrap"><span>R$</span><input id="inTotal" inputmode="decimal" autocomplete="off"></span></label>
@@ -47,10 +47,21 @@
           <span class="ep-inpwrap"><input id="inUnid" inputmode="numeric" autocomplete="off"><span>unid.</span></span></label>
       </div>
 
-      <div class="ep-kpi-l mb-2.5 mt-6">Cenário de redução global</div>
-      <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inReduc">Redução do consumo do prédio
-        <span class="ep-inpwrap"><input id="inReduc" inputmode="decimal" autocomplete="off"><span>%</span></span></label>
-      <p class="mt-1.5 text-[11.5px] text-slate-500">Após individualizar, o consumo total tende a cair (vazamentos aparecem, desperdício some).</p>
+      <div class="ep-kpi-l mb-2.5 mt-6">Sua unidade</div>
+      <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inTaxa">Taxa de condomínio <span class="text-[10px] text-brand-300">sem fundo</span>
+        <span class="ep-inpwrap"><span>R$</span><input id="inTaxa" inputmode="decimal" autocomplete="off" title="Valor da taxa no seu boleto — define a fração ideal no rateio"></span></label>
+      <p class="mt-1.5 text-[11.5px] text-slate-500">O rateio é por fração ideal: quem paga taxa maior paga mais água — e economiza mais.</p>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Depois da individualização</div>
+      <div class="grid gap-2.5">
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inReduc">Redução do consumo do prédio
+          <span class="ep-inpwrap"><input id="inReduc" inputmode="decimal" autocomplete="off"><span>%</span></span></label>
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inComum">Água das áreas comuns
+          <span class="ep-inpwrap"><input id="inComum" inputmode="decimal" autocomplete="off"><span>%</span></span></label>
+        <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inPiso">Tarifa mínima SEMAE
+          <span class="ep-inpwrap"><span>R$</span><input id="inPiso" inputmode="decimal" autocomplete="off" title="Mínimo residencial SEMAE: ~R$ 67 pós-reajuste de set/2026 (até 10 m³)"></span></label>
+      </div>
+      <p class="mt-1.5 text-[11.5px] text-slate-500">Piscina, jardim e limpeza continuam na taxa. Toda conta individual tem piso — mesmo zerando o consumo.</p>
 
       <div class="ep-kpi-l mb-2.5 mt-6">Custo total da obra <span class="font-normal text-slate-500">· compare orçamentos</span></div>
       <div class="grid gap-2.5" id="investFields"></div>
@@ -78,8 +89,8 @@
             <div class="max-w-[560px] text-sm leading-relaxed text-slate-400" id="spotCaption"></div>
           </div>
           <div class="grid gap-3">
-            <div class="ep-wstat"><div class="k">Nova conta de água</div><div class="v" id="wsConta">–</div><div class="d" id="wsContaD">–</div></div>
-            <div class="ep-wstat"><div class="k">Custo da obra por unidade</div><div class="v" id="wsCusto">–</div><div class="d" id="wsCustoD">–</div></div>
+            <div class="ep-wstat"><div class="k">Seu gasto hoje com água</div><div class="v" id="wsHoje">–</div><div class="d" id="wsHojeD">–</div></div>
+            <div class="ep-wstat"><div class="k">Depois: conta SEMAE + comum na taxa</div><div class="v" id="wsConta">–</div><div class="d" id="wsContaD">–</div></div>
             <div class="ep-wstat !border-brand-400/40 !bg-brand-400/10"><div class="k">Retorno do investimento</div><div class="v" id="wsRet">–</div><div class="d" id="wsRetD">–</div></div>
           </div>
         </div>
@@ -87,13 +98,13 @@
 
       <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
         <div class="ep-kpi"><div class="ep-kpi-l">Média mensal do prédio</div><div class="ep-kpi-v tabular-nums" id="kMedia">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kMediaD"></div></div>
-        <div class="ep-kpi"><div class="ep-kpi-l">Rateio médio por unidade</div><div class="ep-kpi-v tabular-nums" id="kUnit">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kUnitD"></div></div>
+        <div class="ep-kpi"><div class="ep-kpi-l">Sua fração no rateio</div><div class="ep-kpi-v tabular-nums" id="kFator">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kFatorD"></div></div>
         <div class="ep-kpi"><div class="ep-kpi-l">Base de cálculo</div><div class="ep-kpi-v tabular-nums" id="kBase">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kBaseD"></div></div>
       </div>
 
       <div id="scenarioTables" class="grid gap-5"></div>
 
-      <div class="ep-note2">Os perfis representam unidades que consomem abaixo da média do condomínio (morador econômico paga sua própria conta). Resultados são estimativas para apoiar a discussão em assembleia — não garantia de economia.</div>
+      <div class="ep-note2" id="modelNote"></div>
     </section>
   </div>
 
@@ -111,6 +122,10 @@ const DB = window.DADOS;
 
 const N_INVEST = 3, N_PROFILES = 5;
 const mesKeys = Object.keys(DB.meses).sort();
+const ultimoMes = DB.meses[mesKeys[mesKeys.length - 1]];
+
+/* média do rateio no período — converte taxa ↔ share de água (fração ideal) */
+const rateioMedio = mesKeys.reduce((s, k) => s + (DB.meses[k].rateio || 0), 0) / mesKeys.length;
 
 /* ---------- premissas (pré-preenchidas com dados reais) ---------- */
 const realTotal = mesKeys.reduce((s, k) => s + (DB.meses[k].agua || 0), 0);
@@ -118,7 +133,10 @@ const defaults = {
   total: realTotal,
   meses: mesKeys.length,
   unidades: DB.unidades || 144,
+  taxa: ultimoMes.boleto.taxa,      // boleto real do mês mais recente
   reducao: 15,
+  comum: 12,                        // % da água que fica na taxa (piscina/jardim/limpeza)
+  piso: 67,                         // mínimo SEMAE pós-reajuste set/2026 (até 10 m³)
   investimentos: [80000, 100000, 150000],
   perfis: [20, 30, 40, 50, 60],
 };
@@ -142,7 +160,10 @@ const setNum = (el, v, dec = 2) => { el.value = NUM.format(v); };
 setNum($('inTotal'), defaults.total);
 $('inMeses').value = defaults.meses;
 $('inUnid').value = defaults.unidades;
+setNum($('inTaxa'), defaults.taxa);
 setNum($('inReduc'), defaults.reducao, 0);
+setNum($('inComum'), defaults.comum, 0);
+setNum($('inPiso'), defaults.piso);
 document.querySelectorAll('.inv').forEach((el, i) => setNum(el, defaults.investimentos[i]));
 document.querySelectorAll('.prf').forEach((el, i) => setNum(el, defaults.perfis[i], 0));
 
@@ -151,35 +172,48 @@ function premissas() {
     total: parseNum($('inTotal')),
     meses: Math.max(1, Math.round(parseNum($('inMeses')) || 1)),
     unidades: Math.max(1, Math.round(parseNum($('inUnid')) || 1)),
+    taxa: parseNum($('inTaxa')),
     reducao: Math.min(100, Math.max(0, parseNum($('inReduc')))) / 100,
+    comum: Math.min(100, Math.max(0, parseNum($('inComum')))) / 100,
+    piso: Math.max(0, parseNum($('inPiso'))),
     investimentos: [...document.querySelectorAll('.inv')].map(parseNum),
     perfis: [...document.querySelectorAll('.prf')].map(el => Math.min(100, Math.max(0, parseNum(el))) / 100),
   };
 }
 
-/* ---------- cálculo (mesma matemática do simulador Replit) ---------- */
+/* ---------- cálculo ----------
+   share  = taxa × (água_média ÷ rateio_médio)   → sua água dentro da taxa, por fração ideal
+   conta  = max(piso SEMAE, share×(1-comum)×(1-red)×(1-perfil)) → conta individual
+   residuo = share×comum×(1-red)                 → água das áreas comuns que fica na taxa
+   economia = share − conta − residuo
+   retorno = (obra ÷ unidades × fração) ÷ economia */
 function calcular(p) {
   const mediaMes = p.total / p.meses;
   const unitMedia = mediaMes / p.unidades;
+  const taxaMedia = rateioMedio / p.unidades;
+  const fator = taxaMedia > 0 ? p.taxa / taxaMedia : 1;
+  const share = unitMedia * fator;
   const cenarios = [
     { key: 'individual', titulo: 'Apenas consumo individual', red: 0 },
     { key: 'global', titulo: `Com redução de ${DEC.format(p.reducao * 100)}% no prédio`, red: p.reducao },
   ].map(c => ({
     ...c,
+    residuo: share * p.comum * (1 - c.red),
     rows: p.perfis.map(perfil => {
-      const conta = unitMedia * (1 - c.red) * (1 - perfil);
-      const economia = unitMedia - conta;
+      const bruta = share * (1 - p.comum) * (1 - c.red) * (1 - perfil);
+      const conta = Math.max(p.piso, bruta);
+      const economia = share - conta - share * p.comum * (1 - c.red);
       return {
-        perfil, conta, economia,
+        perfil, conta, noPiso: bruta <= p.piso && p.piso > 0, economia,
         retornos: p.investimentos.map(inv => {
-          const porUnid = inv / p.unidades;
+          const porUnid = inv / p.unidades * fator;
           const meses = economia > 0 ? porUnid / economia : null;
           return { inv, porUnid, meses, anos: meses != null ? meses / 12 : null };
         }),
       };
     }),
   }));
-  return { mediaMes, unitMedia, cenarios };
+  return { mediaMes, unitMedia, fator, share, cenarios };
 }
 
 /* ---------- render ---------- */
@@ -193,10 +227,10 @@ function render() {
 
   $('kMedia').textContent = BRL.format(r.mediaMes);
   $('kMediaD').textContent = `${BRL.format(p.total)} ÷ ${p.meses} meses`;
-  $('kUnit').textContent = BRL.format(r.unitMedia);
-  $('kUnitD').textContent = `média entre ${p.unidades} unidades`;
+  $('kFator').textContent = `×${DEC.format(r.fator).replace(',0', '')}`;
+  $('kFatorD').textContent = `share ${BRL.format(r.share)} vs. média flat ${BRL.format(r.unitMedia)}`;
   $('kBase').textContent = `${p.meses} meses`;
-  $('kBaseD').textContent = mesKeys.length ? `balancetes ${DB.meses[mesKeys[0]].mesLabel.split('/')[0]}/${mesKeys[0].slice(0,4)} → ${DB.meses[mesKeys[mesKeys.length-1]].mesLabel}` : 'valores editados manualmente';
+  $('kBaseD').textContent = mesKeys.length ? `balancetes ${DB.meses[mesKeys[0]].mesLabel} → ${DB.meses[mesKeys[mesKeys.length-1]].mesLabel}` : 'valores editados manualmente';
 
   // selects (preserva seleção)
   const prevC = $('selCenario').value, prevP = $('selPerfil').value, prevO = $('selObra').value;
@@ -220,17 +254,18 @@ function selData() {
 }
 
 function spotlight() {
+  const { p } = ultimo;
   const { cen, row, ret } = selData();
-  const temEco = row.economia > 0;
+  const temEco = row.economia > 0.009;
   $('bigEco').textContent = temEco ? NUM.format(row.economia) : '0,00';
-  $('spotCaption').innerHTML = `${esc(cen.titulo)} · <b class="font-semibold text-slate-200">${esc(lblPerfil(row.perfil))}</b> — estimativa por unidade.`;
-  $('wsConta').textContent = BRL.format(row.conta);
-  $('wsContaD').textContent = `média atual: ${BRL.format(ultimo.r.unitMedia)}`;
-  $('wsCusto').textContent = BRL.format(ret.porUnid);
-  $('wsCustoD').textContent = `obra total de ${BRL.format(ret.inv)}`;
+  $('spotCaption').innerHTML = `${esc(cen.titulo)} · <b class="font-semibold text-slate-200">${esc(lblPerfil(row.perfil))}</b> — estimativa para a sua unidade (fração ideal).`;
+  $('wsHoje').textContent = BRL.format(ultimo.r.share);
+  $('wsHojeD').textContent = `embutida na taxa de ${BRL.format(p.taxa)} (água ÷ rateio)`;
+  $('wsConta').textContent = `${BRL.format(row.conta)} + ${BRL.format(cen.residuo)}`;
+  $('wsContaD').innerHTML = `SEMAE ${row.noPiso ? '<span class="text-amber-300">no mínimo tarifário</span>' : 'individual'} + áreas comuns na taxa`;
   if (temEco && ret.meses != null && isFinite(ret.meses)) {
     $('wsRet').textContent = `${DEC.format(ret.meses)} meses`;
-    $('wsRetD').textContent = `≈ ${DEC.format(ret.anos)} anos para a obra se pagar`;
+    $('wsRetD').textContent = `obra de ${BRL.format(ret.porUnid)} na sua unidade (fração) ≈ ${DEC.format(ret.anos)} anos`;
   } else {
     $('wsRet').textContent = 'sem retorno';
     $('wsRetD').textContent = 'sem economia neste perfil';
@@ -252,12 +287,13 @@ function tabelas() {
         <span class="text-[12px] text-slate-500">${p.investimentos.length} ${p.investimentos.length === 1 ? 'opção' : 'opções'} de obra · retorno em meses/anos</span>
       </div>
       <div class="ep-tablewrap"><table class="ep-table">
-        <thead><tr><th class="!text-left">Perfil</th><th>Nova conta</th><th>Economia/mês</th>${p.investimentos.map(v => `<th>${esc(BRL.format(v))}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="!text-left">Perfil</th><th>Conta SEMAE</th><th>Comum na taxa</th><th>Economia/mês</th>${p.investimentos.map(v => `<th>${esc(BRL.format(v))}</th>`).join('')}</tr></thead>
         <tbody>${cen.rows.map((row, pi2) => `
           <tr class="${ci2 === ci && pi2 === pi ? 'bg-brand-400/10' : ''}">
             <td class="!text-left"><button type="button" class="ep-btn-ghost ep-btn-xs" data-c="${ci2}" data-p="${pi2}">${esc(lblPerfil(row.perfil))}</button></td>
-            <td class="tabular-nums">${esc(BRL.format(row.conta))}</td>
-            <td class="tabular-nums ${row.economia > 0 ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">${esc(BRL.format(row.economia))}</td>
+            <td class="tabular-nums">${esc(BRL.format(row.conta))}${row.noPiso ? ' <span class="text-[10px] text-amber-300">piso</span>' : ''}</td>
+            <td class="tabular-nums text-slate-400">${esc(BRL.format(cen.residuo))}</td>
+            <td class="tabular-nums ${row.economia > 0.009 ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">${esc(BRL.format(Math.max(0, row.economia)))}</td>
             ${row.retornos.map(cellPayback).map(h => `<td>${h}</td>`).join('')}
           </tr>`).join('')}
         </tbody>
@@ -278,7 +314,11 @@ $('scenarioTables').addEventListener('click', e => {
 /* ---------- init ---------- */
 if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = ''; $('navProp').style.display = ''; $('navPerfil').style.display = ''; }
 if (document.cookie.indexOf('cond_role=admin') >= 0) $('navAdmin').style.display = '';
-$('footer').textContent = `Fonte: ${mesKeys.length} balancetes reais (${DB.meses[mesKeys[0]].mesLabel} → ${DB.meses[mesKeys[mesKeys.length - 1]].mesLabel}) · premissas editáveis`;
+$('modelNote').innerHTML = `Como o modelo calcula: sua <b class="font-semibold text-slate-200">água atual</b> é a taxa × (água ÷ rateio), pela fração ideal — não uma divisão flat.
+  Após individualizar: <b class="font-semibold text-slate-200">conta SEMAE individual</b> (nunca abaixo do mínimo de ~R$ 67, até 10 m³) <b class="font-semibold text-slate-200">+ água das áreas comuns</b> que permanece na taxa.
+  Detalhe favorável não modelado: o hidrômetro único do prédio paga as faixas tarifárias mais caras; contas individuais caem nas faixas baratas — a economia real tende a ser <i>maior</i> que a simulada.
+  Perfis são % abaixo da média de consumo; resultados são estimativas para discussão em assembleia, não garantia.`;
+$('footer').textContent = `Fonte: ${mesKeys.length} balancetes reais (${DB.meses[mesKeys[0]].mesLabel} → ${DB.meses[mesKeys[mesKeys.length - 1]].mesLabel}) · tarifas SEMAE Res. ARES-PCJ 638/2025 · premissas editáveis`;
 render();
 </script>
 </body>

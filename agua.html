@@ -143,6 +143,18 @@
         <div class="mt-3 text-xs text-slate-500">Estimativa estatística (log-normal), não medição real — serve para dimensionar quantas unidades ganham ou perdem com a mudança.</div>
       </article>
 
+      <article class="ep-card">
+        <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="ep-title text-[15px]">Impacto no custo global do condomínio</h3>
+          <span class="text-[12px] text-slate-500" id="globSub"></span>
+        </div>
+        <div class="ep-tablewrap"><table class="ep-table">
+          <thead><tr><th class="!text-left">Componente</th><th>Hoje</th><th>Após individualizar</th><th>Δ</th></tr></thead>
+          <tbody id="globBody"></tbody>
+        </table></div>
+        <div class="mt-3 text-xs leading-relaxed text-slate-500" id="globNote"></div>
+      </article>
+
       <div id="scenarioTables" class="grid gap-5"></div>
 
       <div class="ep-note2" id="modelNote"></div>
@@ -198,6 +210,18 @@ const erf = x => {
   return x >= 0 ? y : -y;
 };
 const phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+/* inversa da normal padrão (aproximação de Acklam) — quantis determinísticos */
+const phiInv = p => {
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924];
+  const b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857];
+  const c = [-0.00778489400243029, -0.322396458041137, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878];
+  const d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
+  let q, r;
+  if (p < 0.02425) { q = Math.sqrt(-2 * Math.log(p)); return ((((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 0.97575) { q = Math.sqrt(-2 * Math.log(1 - p)); return -((((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  q = p - 0.5; r = q * q;
+  return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+};
 
 const mesKeys = Object.keys(DB.meses).sort();
 const ultimoMes = DB.meses[mesKeys[mesKeys.length - 1]];
@@ -318,6 +342,28 @@ function distribuicao(p, r, cenarioIdx, obraIdx) {
   });
 }
 
+/* custo global: soma das 144 contas individuais (quantis determinísticos da log-normal)
+   + medidor das áreas comuns retarifado como consumidor único */
+function somaGlobal(p, r, red) {
+  const sig = Math.sqrt(Math.log(1 + p.cv * p.cv));
+  const muL = Math.log(r.m3e * (1 - red) / Math.sqrt(1 + p.cv * p.cv));
+  let s = 0;
+  for (let i = 0; i < p.unidades; i++)
+    s += contaSEMAE(Math.exp(muL + sig * phiInv((i + 0.5) / p.unidades)));
+  return s;
+}
+const m3comumVol = (p, r) => Math.max(0, m3deConta(r.unitMedia) - r.m3e) * p.unidades;
+function custoGlobal(p, r, red) {
+  const unidades = somaGlobal(p, r, red);
+  const comum = contaSEMAE(m3comumVol(p, r) * (1 - red));
+  return { unidades, comum, total: unidades + comum };
+}
+function breakEven(p, r) {
+  const hoje = r.mediaMes;
+  for (let x = 0; x <= 80; x++) if (custoGlobal(p, r, x / 100).total <= hoje) return x;
+  return null;
+}
+
 /* ---------- render ---------- */
 const lblVsMedia = (m3, m3e) => {
   const d = m3e > 0 ? 1 - m3 / m3e : 0;
@@ -352,6 +398,7 @@ function render() {
   spotlight();
   tabelas();
   dist();
+  global_();
 }
 
 function spotlight() {
@@ -428,6 +475,28 @@ function dist() {
       <td>${x.retMeses != null && isFinite(x.retMeses) ? `<b class="tabular-nums">${DEC.format(x.retMeses)}</b> <span class="text-slate-500">m</span>` : '<span class="text-slate-500">—</span>'}</td>
     </tr>`;
   }).join('');
+}
+
+function global_() {
+  const { p, r } = ultimo;
+  const ci = +$('selCenario').value || 0;
+  const cen = r.cenarios[ci];
+  const hoje = r.mediaMes;
+  const unidHoje = r.unitMedia * (1 - p.comum) * p.unidades;
+  const comumHoje = r.unitMedia * p.comum * p.unidades;
+  const dep = custoGlobal(p, r, cen.red);
+  const be = breakEven(p, r);
+  const dl = dep.total - hoje;
+  const sgn = v => (v >= 0 ? '+' : '−') + BRL.format(Math.abs(v)).replace('R$', 'R$ ');
+  const row = (lbl, h, d2) => `<tr><td class="!text-left">${lbl}</td><td class="tabular-nums">${esc(BRL.format(h))}</td><td class="tabular-nums">${esc(BRL.format(d2))}</td><td class="tabular-nums ${d2 - h > 0 ? 'text-rose-300' : 'text-emerald-300'}">${sgn(d2 - h)}</td></tr>`;
+  $('globSub').textContent = cen.titulo.toLowerCase();
+  $('globBody').innerHTML =
+    row('144 contas individuais', unidHoje, dep.unidades) +
+    row('Medidor das áreas comuns (vira consumidor único — faixas altas)', comumHoje, dep.comum) +
+    `<tr class="!border-t-2 !border-slate-400/30"><td class="!text-left"><b>Fatura global</b></td><td class="tabular-nums"><b>${esc(BRL.format(hoje))}</b></td><td class="tabular-nums"><b>${esc(BRL.format(dep.total))}</b></td><td class="tabular-nums ${dl > 0 ? 'text-rose-300 font-bold' : 'text-emerald-300 font-bold'}">${sgn(dl)} (${dl > 0 ? '+' : ''}${DEC.format(dl / hoje * 100)}%)</td></tr>`;
+  $('globNote').innerHTML = `O medidor comum (~${DEC.format(m3comumVol(p, r))} m³) hoje paga a tarifa média rateada — individualizado, entra nas faixas altas da cascata, custo que tende a <b class="text-slate-300">+${BRL.format(dep.comum - comumHoje)}</b>.
+    Soma dos pisos tarifários + convexidade fazem o custo global <b class="text-slate-300">subir sem mudança de hábito</b>; o break-even coletivo ocorre com <b class="text-slate-300">~${be != null ? be + '%' : '>80%'}</b> de redução de consumo.
+    Mitigação: negociar com a SEMAE o rateio por economia no medidor comum, ou avaliar medidor dedicado na categoria horta (irrigação, sem esgoto).`;
 }
 
 /* ---------- eventos ---------- */

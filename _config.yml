@@ -1,0 +1,5 @@
+# GitHub Pages (Jekyll) — arquivos excluídos do site publicado.
+# agua.html fica só no app Docker (decisão do síndico); permanece no
+# repo para o COPY do Dockerfile, mas o Pages não a publica.
+exclude:
+  - agua.html

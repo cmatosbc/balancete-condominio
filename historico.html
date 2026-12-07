@@ -15,7 +15,7 @@
 <nav class="ep-topnav sticky top-0 z-[60] mx-auto mt-3 mb-6 flex max-w-[1120px] flex-wrap items-center justify-center gap-1.5 px-2 py-2 shadow-card">
   <a class="ep-navlink" href="index.html">← Mês</a>
   <span class="ep-navlink-on">Histórico</span>
-  <a class="ep-navlink" href="agua.html">Água 💧</a>
+  <a class="ep-navlink" href="agua.html" id="navAgua" style="display:none">Água 💧</a>
   <a class="ep-navlink" href="/ocorrencia" id="navOcorr" style="display:none">Ocorrência</a>
   <a class="ep-navlink" href="/propostas" id="navProp" style="display:none">Votações</a>
   <a class="ep-navlink" href="/perfil" id="navPerfil" style="display:none">Perfil</a>
@@ -83,7 +83,7 @@
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct1 = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 const $ = id => document.getElementById(id);
-if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = ''; $('navProp').style.display = ''; $('navPerfil').style.display = ''; }
+if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = ''; $('navProp').style.display = ''; $('navPerfil').style.display = ''; $('navAgua').style.display = ''; }
 if (document.cookie.indexOf('cond_role=admin') >= 0) $('navAdmin').style.display = '';
 const DB = window.DADOS, UNID = DB.unidades;
 const keys = Object.keys(DB.meses).sort();

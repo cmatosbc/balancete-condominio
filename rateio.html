@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<script src="senha.js"></script>
+<title>Condomínio Elit's Park — Rateio da água por moradores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/theme.css">
+</head>
+<body>
+<nav class="ep-topnav sticky top-0 z-[60] mx-auto mt-3 mb-6 flex max-w-[1120px] flex-wrap items-center justify-center gap-1.5 px-2 py-2 shadow-card">
+  <a class="ep-navlink" href="index.html">← Mês</a>
+  <a class="ep-navlink" href="historico.html">Histórico</a>
+  <a class="ep-navlink" href="agua.html" id="navAgua" style="display:none">Água 💧</a>
+  <span class="ep-navlink-on">Rateio 💧</span>
+  <a class="ep-navlink" href="/ocorrencia" id="navOcorr" style="display:none">Ocorrência</a>
+  <a class="ep-navlink" href="/propostas" id="navProp" style="display:none">Votações</a>
+  <a class="ep-navlink" href="/perfil" id="navPerfil" style="display:none">Perfil</a>
+  <a class="ep-navlink" href="/admin" id="navAdmin" style="display:none">Admin</a>
+  <a class="ep-navlink" href="#" title="Sair" onclick="if(document.cookie.indexOf('cond_app=1')>=0){location.href='/logout'}else{localStorage.removeItem('cond_acesso_v1');location.reload()};return false">🔒</a>
+</nav>
+<div class="mx-auto max-w-[1120px] px-4 pb-16">
+
+  <header class="mb-8">
+    <div class="ep-chip mb-4 !text-xs tracking-[.14em]">Alternativa à individualização · sem obra</div>
+    <h1 class="ep-title text-[clamp(28px,4vw,42px)] font-extrabold">Rateio da água <span class="ep-grad">por moradores</span></h1>
+    <div class="ep-mut mt-2.5 text-[15px]">Fração ideal × número de moradores, normalizado para fechar 100% da fatura real — veja mês a mês quanto cada perfil de unidade pagaria.</div>
+  </header>
+
+  <div class="mb-5 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+    <div class="ep-kpi"><div class="ep-kpi-l">Fatura de água do mês</div><div class="ep-kpi-v tabular-nums" id="kAgua">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kAguaD"></div></div>
+    <div class="ep-kpi"><div class="ep-kpi-l">Unidades</div><div class="ep-kpi-v tabular-nums" id="kUnid">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kUnidD"></div></div>
+    <div class="ep-kpi"><div class="ep-kpi-l">Moradores no condomínio</div><div class="ep-kpi-v tabular-nums text-brand-200" id="kMor">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kMorD"></div></div>
+    <div class="ep-kpi"><div class="ep-kpi-l">Soma da simulação</div><div class="ep-kpi-v tabular-nums" id="kSoma">–</div><div class="mt-1.5 text-[12.5px] text-slate-400" id="kSomaD"></div></div>
+  </div>
+
+  <div class="grid items-start gap-5 lg:grid-cols-[360px_1fr]">
+
+    <!-- ============ PREMISSAS ============ -->
+    <aside class="ep-card lg:sticky lg:top-[76px]">
+      <div class="ep-kpi-l mb-2.5">Fatura de água</div>
+      <div class="grid gap-3.5">
+        <div>
+          <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="selMes">Mês de referência
+            <select id="selMes" class="ep-input-sm w-40"></select></label>
+          <p class="mt-1 text-[11px] leading-snug text-slate-500">Traz o valor real do balancete — mude o mês ou digite o valor abaixo.</p>
+        </div>
+        <div>
+          <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inAgua">Valor da água no mês
+            <span class="ep-inpwrap"><span>R$</span><input id="inAgua" inputmode="decimal" autocomplete="off"></span></label>
+          <p class="mt-1 text-[11px] leading-snug text-slate-500">Em meses de fatura dobrada/zerada (ciclo bimestral da SEMAE), use a média equivalente.</p>
+        </div>
+        <div>
+          <label class="flex items-center justify-between gap-2.5 text-[12.5px] text-slate-400" for="inPiso">Piso por unidade
+            <span class="ep-inpwrap"><span>R$</span><input id="inPiso" inputmode="decimal" autocomplete="off" title="Mínimo rateado por unidade — resíduo redistribuído entre as demais"></span></label>
+          <p class="mt-1 text-[11px] leading-snug text-slate-500">Referência: mínimo SEMAE ~R$ 67. Só morde se a fatura cair muito — quem ficar abaixo paga o piso e o restante é redistribuído.</p>
+        </div>
+      </div>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Faixas de fração ideal</div>
+      <div class="grid gap-2.5" id="faixaFields"></div>
+      <p class="mt-1.5 text-[11px] leading-snug text-slate-500">Agrupa as unidades pelo valor da taxa — unidades maiores pagam mais. Some nº de unidades × taxa.</p>
+
+      <div class="ep-kpi-l mb-2.5 mt-6">Fator por moradores <span class="font-normal text-slate-500">· 1,00 = neutro</span></div>
+      <div class="grid grid-cols-2 gap-2.5" id="fatorFields"></div>
+      <p class="mt-1.5 text-[11px] leading-snug text-slate-500">Multiplica o peso da unidade: 0,80 = 20% a menos, 1,20 = 20% a mais. Decide a assembleia.</p>
+    </aside>
+
+    <!-- ============ RESULTADOS ============ -->
+    <section class="grid gap-5">
+
+      <article class="ep-card">
+        <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="ep-title text-[15px]">Ocupação do condomínio <span class="text-[12px] font-normal text-slate-400">· unidades por faixa × moradores</span></h3>
+          <span class="text-[12px] text-slate-500">edite as células — cada linha deve fechar o nº de unidades da faixa</span>
+        </div>
+        <div class="ep-tablewrap"><table class="ep-table">
+          <thead><tr><th class="!text-left">Faixa (taxa)</th><th>1 morador</th><th>2 moradores</th><th>3 moradores</th><th>4+ moradores</th><th>Unidades</th></tr></thead>
+          <tbody id="ocupBody"></tbody>
+          <tfoot><tr class="!border-t-2 !border-slate-400/30">
+            <td class="!text-left font-semibold">Total</td>
+            <td class="tabular-nums font-semibold" id="tf1"></td><td class="tabular-nums font-semibold" id="tf2"></td>
+            <td class="tabular-nums font-semibold" id="tf3"></td><td class="tabular-nums font-semibold" id="tf4"></td>
+            <td class="tabular-nums font-semibold text-brand-200" id="tfU"></td></tr></tfoot>
+        </table></div>
+      </article>
+
+      <article class="ep-card !border-brand-400/40">
+        <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="ep-title text-[15px]">Quanto cada unidade pagaria</h3>
+          <span class="text-[12px] text-slate-500">fração ideal × fator de moradores · normalizado a 100% da fatura</span>
+        </div>
+        <div class="ep-tablewrap"><table class="ep-table">
+          <thead><tr><th class="!text-left">Faixa (taxa)</th><th>1 morador</th><th>2 moradores</th><th>3 moradores</th><th>4+ moradores</th></tr></thead>
+          <tbody id="resBody"></tbody>
+        </table></div>
+        <div class="mt-3 text-xs text-slate-500" id="resNote"></div>
+      </article>
+
+      <article class="ep-card">
+        <div class="mb-3.5"><h3 class="ep-title text-[15px]">Referência: quanto pagam hoje</h3></div>
+        <div class="ep-tablewrap"><table class="ep-table">
+          <thead><tr><th class="!text-left">Critério</th><th id="thF1">Faixa 1</th><th id="thF2">Faixa 2</th><th id="thF3">Faixa 3</th></tr></thead>
+          <tbody>
+            <tr><td class="!text-left">Rateio atual — fração ideal</td><td class="tabular-nums" id="refF1"></td><td class="tabular-nums" id="refF2"></td><td class="tabular-nums" id="refF3"></td></tr>
+            <tr><td class="!text-left">Divisão simples (fatura ÷ unidades)</td><td class="tabular-nums text-slate-400" colspan="3" id="refFlat"></td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <div class="ep-note2" id="legalNote"></div>
+    </section>
+  </div>
+
+  <footer class="mt-11 text-center text-xs text-slate-500" id="footer"></footer>
+</div>
+
+<script src="dados.js"></script>
+<script>
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const DEC = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NUM = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DB = window.DADOS;
+const mesKeys = Object.keys(DB.meses).sort();
+
+/* ---------- premissas ---------- */
+const FAIXAS_DEF = [
+  { unidades: 48, taxa: 720 },
+  { unidades: 48, taxa: 660 },
+  { unidades: 48, taxa: 610 },
+];
+const BUCKETS = [1, 2, 3, 4];                        // 4 = "4 ou mais"
+const FATORES_DEF = [0.80, 0.95, 1.05, 1.20];
+const OCUP_DEF = [[12, 18, 12, 6], [12, 18, 12, 6], [12, 18, 12, 6]];   // por faixa: [1m,2m,3m,4+m]
+
+/* campos de faixas e fatores */
+$('faixaFields').innerHTML = FAIXAS_DEF.map((f, i) => `
+  <div class="grid grid-cols-2 gap-2.5">
+    <label class="flex items-center justify-between gap-2 text-[12.5px] text-slate-400"><span class="ep-chip !px-1.5 !py-0.5 !text-[10px]">F${i + 1}</span>
+      <span class="ep-inpwrap"><input class="fxU" inputmode="numeric" autocomplete="off" data-i="${i}"><span>unid.</span></span></label>
+    <span class="ep-inpwrap"><span>R$</span><input class="fxT" inputmode="decimal" autocomplete="off" data-i="${i}" title="Taxa da faixa ${i + 1}"></span>
+  </div>`).join('');
+$('fatorFields').innerHTML = BUCKETS.map((b, i) => `
+  <label class="flex items-center justify-between gap-2 text-[12.5px] text-slate-400">
+    <span class="shrink-0">${b}${b === 4 ? '+' : ''} mor.</span>
+    <span class="ep-inpwrap"><input class="ftr" inputmode="decimal" autocomplete="off" data-i="${i}" step="0.05"><span>×</span></span>
+  </label>`).join('');
+
+/* grade de ocupação 3×4 */
+$('ocupBody').innerHTML = FAIXAS_DEF.map((f, fi) => `
+  <tr>
+    <td class="!text-left"><span class="ep-chip !px-1.5 !py-0.5 !text-[10px] mr-1">F${fi + 1}</span><span class="fxLbl tabular-nums"></span></td>
+    ${BUCKETS.map((b, bi) => `<td><input class="ocp ep-input-sm !w-[64px] !px-2 !py-1 text-center tabular-nums" inputmode="numeric" autocomplete="off" data-f="${fi}" data-b="${bi}"></td>`).join('')}
+    <td class="tabular-nums font-semibold" id="rowTot${fi}"></td>
+  </tr>`).join('');
+
+const parseNum = el => Number(String(el.value).replace(/\./g, '').replace(',', '.')) || 0;
+const setNum = (el, v) => { el.value = NUM.format(v); };
+const setDec = (el, v) => { el.value = String(v).replace('.', ','); };
+
+/* preencher defaults */
+document.querySelectorAll('.fxU').forEach((el, i) => { el.value = FAIXAS_DEF[i].unidades; });
+document.querySelectorAll('.fxT').forEach((el, i) => setNum(el, FAIXAS_DEF[i].taxa));
+document.querySelectorAll('.ftr').forEach((el, i) => setDec(el, FATORES_DEF[i].toFixed(2)));
+document.querySelectorAll('.ocp').forEach(el => { el.value = OCUP_DEF[+el.dataset.f][+el.dataset.b]; });
+setNum($('inPiso'), 67);
+
+/* mês selecionado */
+const selMes = $('selMes');
+mesKeys.forEach(k => {
+  const o = document.createElement('option');
+  o.value = k; o.textContent = DB.meses[k].mesLabel;
+  if (k === mesKeys[mesKeys.length - 1]) o.selected = true;
+  selMes.appendChild(o);
+});
+setNum($('inAgua'), DB.meses[selMes.value].agua);
+selMes.addEventListener('change', () => { setNum($('inAgua'), DB.meses[selMes.value].agua); render(); });
+
+function premissas() {
+  const faixas = [...document.querySelectorAll('.fxU')].map((el, i) => ({
+    unidades: Math.max(0, Math.round(parseNum(el))),
+    taxa: parseNum(document.querySelectorAll('.fxT')[i]),
+  }));
+  return {
+    agua: parseNum($('inAgua')),
+    piso: Math.max(0, parseNum($('inPiso'))),
+    faixas,
+    fatores: [...document.querySelectorAll('.ftr')].map(el => Math.max(0.01, parseNum(el))),
+    ocup: [...document.querySelectorAll('.ocp')].reduce((m, el) => {
+      (m[+el.dataset.f] = m[+el.dataset.f] || [])[+el.dataset.b] = Math.max(0, Math.round(parseNum(el)));
+      return m;
+    }, []),
+    unidades: faixas.reduce((s, f) => s + f.unidades, 0),
+    somaTaxas: faixas.reduce((s, f) => s + f.unidades * f.taxa, 0),
+  };
+}
+
+/* ---------- cálculo ----------
+   peso_i  = (taxa_faixa ÷ Σtaxas) × fator_moradores   (por unidade, em cada célula)
+   valor_i = agua × peso_i ÷ Σpesos_brutos            → fecha 100% da fatura
+   piso    = max(piso, valor_i) e o resíduo é redistribuído proporcionalmente às não-piso */
+function calcular(p) {
+  const cells = [];
+  let somaPesos = 0;
+  p.faixas.forEach((f, fi) => {
+    const fracao = p.somaTaxas > 0 ? f.taxa / p.somaTaxas : 0;
+    BUCKETS.forEach((b, bi) => {
+      const n = (p.ocup[fi] || [])[bi] || 0;
+      const pesoUnit = fracao * p.fatores[bi];
+      somaPesos += n * pesoUnit;
+      cells.push({ fi, bi, n, pesoUnit, valor: 0 });
+    });
+  });
+  cells.forEach(c => { c.valor = somaPesos > 0 ? p.agua * c.pesoUnit / somaPesos : 0; });
+  // piso + redistribuição do resíduo (itera até estabilizar)
+  for (let iter = 0; iter < 10; iter++) {
+    let residuo = 0, somaLivres = 0;
+    cells.forEach(c => {
+      if (!c.floored && c.valor < p.piso && p.piso > 0) { c.floored = true; residuo += p.piso - c.valor; c.valor = p.piso; }
+      if (!c.floored) somaLivres += c.valor;
+    });
+    if (residuo <= 0 || somaLivres <= 0) break;
+    cells.forEach(c => { if (!c.floored) c.valor = Math.max(0, c.valor - residuo * c.valor / somaLivres); });
+  }
+  const moradores = p.ocup.reduce((s, lin) => s + lin.reduce((a, n, bi) => a + n * BUCKETS[bi], 0), 0);
+  const somaFatura = cells.reduce((s, c) => s + c.valor * c.n, 0);
+  return { cells, moradores, somaFatura, somaPesos };
+}
+
+/* ---------- render ---------- */
+function render() {
+  const p = premissas();
+  const r = calcular(p);
+
+  document.querySelectorAll('.fxLbl').forEach((el, i) => { el.textContent = 'taxa ' + BRL.format(p.faixas[i].taxa); });
+  const porFaixa = p.ocup.map(l => l.reduce((a, b) => a + b, 0));
+  p.faixas.forEach((f, fi) => {
+    const el = $('rowTot' + fi);
+    el.textContent = porFaixa[fi];
+    el.className = 'tabular-nums font-semibold ' + (porFaixa[fi] === f.unidades ? 'text-emerald-300' : 'text-amber-300');
+    el.title = porFaixa[fi] === f.unidades ? '' : `a faixa tem ${f.unidades} unidades — a grade conta ${porFaixa[fi]}`;
+  });
+  const totBuckets = BUCKETS.map((_, bi) => p.ocup.reduce((s, l) => s + (l[bi] || 0), 0));
+  BUCKETS.forEach((_, bi) => { $('tf' + (bi + 1)).textContent = totBuckets[bi]; });
+  $('tfU').textContent = porFaixa.reduce((a, b) => a + b, 0);
+
+  $('kAgua').textContent = BRL.format(p.agua);
+  $('kAguaD').textContent = `balancete ${DB.meses[selMes.value].mesLabel} (editável)`;
+  $('kUnid').textContent = p.unidades;
+  $('kUnidD').textContent = `3 faixas · rateio ${BRL.format(p.somaTaxas)}`;
+  $('kMor').textContent = r.moradores;
+  $('kMorD').textContent = `${(r.moradores / Math.max(1, p.unidades)).toFixed(2)} moradores/unidade`;
+  $('kSoma').textContent = BRL.format(r.somaFatura);
+  $('kSomaD').textContent = Math.abs(r.somaFatura - p.agua) < 0.5 ? 'fecha 100% da fatura ✓' : 'verifique a grade de ocupação';
+
+  /* tabela de valores */
+  const fracao = f => p.somaTaxas > 0 ? f.taxa / p.somaTaxas : 0;
+  $('resBody').innerHTML = p.faixas.map((f, fi) => {
+    const ref = p.agua * fracao(f);
+    return `<tr><td class="!text-left"><b>taxa ${esc(BRL.format(f.taxa))}</b> <span class="text-slate-500">· ${f.unidades} unid</span></td>` +
+      BUCKETS.map((b, bi) => {
+        const c = r.cells.find(x => x.fi === fi && x.bi === bi);
+        const dl = ref > 0 ? c.valor / ref - 1 : 0;
+        return `<td class="tabular-nums ${c.n === 0 ? 'opacity-30' : ''}">
+          <b>${esc(BRL.format(c.valor))}</b>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-[10px] text-amber-300">piso</span>' : ''}
+          <span class="block text-[11px] ${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '% vs. fração pura' : '= fração pura'}</span>
+          <span class="block text-[10px] text-slate-500">${c.n} unid</span></td>`;
+      }).join('') + '</tr>';
+  }).join('');
+  $('resNote').innerHTML = `Cada célula é o valor mensal de <b class="text-slate-300">uma unidade</b> daquele perfil — a soma de todas as unidades fecha exatamente a fatura.
+    Valores comparados à linha "fração ideal pura" (mesma faixa, sem fator de moradores).`;
+
+  /* referências */
+  p.faixas.forEach((f, i) => {
+    $('thF' + (i + 1)).textContent = 'taxa ' + BRL.format(f.taxa);
+    $('refF' + (i + 1)).textContent = BRL.format(p.agua * fracao(f));
+  });
+  $('refFlat').textContent = BRL.format(p.agua / Math.max(1, p.unidades)) + ' por unidade';
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('input', e => { if (e.target.closest('aside input, #ocupBody input')) render(); });
+
+/* ---------- init ---------- */
+if (document.cookie.indexOf('cond_app=1') >= 0) { $('navOcorr').style.display = ''; $('navProp').style.display = ''; $('navPerfil').style.display = ''; $('navAgua').style.display = ''; }
+if (document.cookie.indexOf('cond_role=admin') >= 0) $('navAdmin').style.display = '';
+$('legalNote').innerHTML = `Este modelo mantém a fatura única da SEMAE — evita obra (R$ 80–150 mil), os 144 pisos tarifários e a retarifação do medidor comum.
+  Jurídico: o rateio hoje é por fração ideal (art. 47º + 19º"h" da Convenção); art. 50º torna exclusivas despesas decorrentes de ato próprio.
+  Adoção segura: deliberação em assembleia + emenda formal (art. 33º,I — 2/3 dos condôminos). Operacional: cadastro de moradores por unidade, regras para hóspedes/unidades sem declaração e cuidado LGPD.`;
+$('footer').textContent = `Fonte: ${mesKeys.length} balancetes reais · rateio ponderado normaliza a fatura a 100% — não é medição de consumo`;
+render();
+</script>
+</body>
+</html>

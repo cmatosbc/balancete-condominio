@@ -21,6 +21,12 @@ build (não é mais CSS escrito à mão).
   do Pages via `_config.yml` (Jekyll `exclude`) — fica no repo só
   para o COPY do Dockerfile; o link de nav (`#navAgua`) é oculto e
   só aparece com o cookie `cond_app=1`.
+- `rateio.html` — alternativa à obra: rateio da fatura única por
+  `fração_ideal × fator_moradores`, normalizado a 100% do valor do
+  mês (seletor como no index). 3 faixas de taxa configuráveis, 4
+  fatores de moradores (1/2/3/4+), grade 3×4 de ocupação editável,
+  piso por unidade com redistribuição de resíduo, e comparativo vs.
+  fração pura atual. Mesmo padrão Docker-only (`exclude` + `#navRateio`).
 - `_config.yml` — Jekyll do GitHub Pages: `exclude` lista arquivos
   que ficam no repo mas NÃO são publicados (hoje: `agua.html`).
   As demais páginas são 100% estáticas (Pages/`file://`) e consomem o CSS

@@ -32,7 +32,7 @@ import extrair
 
 BASE = Path(__file__).parent
 DATA_DIR = extrair.DATA_DIR
-STATIC = ('index.html', 'historico.html', 'agua.html', 'senha.js')
+STATIC = ('index.html', 'historico.html', 'agua.html', 'rateio.html', 'senha.js')
 
 
 def _secret_key():

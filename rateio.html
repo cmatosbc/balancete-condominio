@@ -76,17 +76,10 @@
       <article class="ep-card">
         <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
           <h3 class="ep-title text-[15px]">Ocupação do condomínio <span class="text-[12px] font-normal text-slate-400">· unidades por faixa × moradores</span></h3>
-          <span class="text-[12px] text-slate-500">edite as células — cada linha deve fechar o nº de unidades da faixa</span>
+          <span class="text-[12px] text-slate-500">edite as células — cada faixa deve fechar seu nº de unidades</span>
         </div>
-        <div class="ep-tablewrap"><table class="ep-table">
-          <thead><tr><th class="!text-left">Faixa (taxa)</th><th>1 morador</th><th>2 moradores</th><th>3 moradores</th><th>4+ moradores</th><th>Unidades</th></tr></thead>
-          <tbody id="ocupBody"></tbody>
-          <tfoot><tr class="!border-t-2 !border-slate-400/30">
-            <td class="!text-left font-semibold">Total</td>
-            <td class="tabular-nums font-semibold" id="tf1"></td><td class="tabular-nums font-semibold" id="tf2"></td>
-            <td class="tabular-nums font-semibold" id="tf3"></td><td class="tabular-nums font-semibold" id="tf4"></td>
-            <td class="tabular-nums font-semibold text-brand-200" id="tfU"></td></tr></tfoot>
-        </table></div>
+        <div class="grid gap-2.5" id="ocupList"></div>
+        <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-slate-400" id="ocupTot"></div>
       </article>
 
       <article class="ep-card !border-brand-400/40">
@@ -94,10 +87,7 @@
           <h3 class="ep-title text-[15px]">Quanto cada unidade pagaria</h3>
           <span class="text-[12px] text-slate-500">fração ideal × fator de moradores · normalizado a 100% da fatura</span>
         </div>
-        <div class="ep-tablewrap"><table class="ep-table">
-          <thead><tr><th class="!text-left">Faixa (taxa)</th><th>1 morador</th><th>2 moradores</th><th>3 moradores</th><th>4+ moradores</th></tr></thead>
-          <tbody id="resBody"></tbody>
-        </table></div>
+        <div class="grid gap-3" id="resList"></div>
         <div class="mt-3 text-xs text-slate-500" id="resNote"></div>
       </article>
 
@@ -178,12 +168,16 @@ function renderFaixas() {
   document.querySelectorAll('.fxT').forEach((el, i) => setNum(el, faixas[i].t));
 }
 function renderOcup() {
-  $('ocupBody').innerHTML = faixas.map((f, fi) => `
-    <tr>
-      <td class="!text-left"><span class="ep-chip !px-1.5 !py-0.5 !text-[10px] mr-1">F${fi + 1}</span><span class="fxLbl tabular-nums"></span></td>
-      ${BUCKETS.map((b, bi) => `<td><input class="ocp ep-input-sm !w-[64px] !px-2 !py-1 text-center tabular-nums" inputmode="numeric" autocomplete="off" data-f="${fi}" data-b="${bi}" value="${ocup[fi][bi]}"></td>`).join('')}
-      <td class="tabular-nums font-semibold" id="rowTot${fi}"></td>
-    </tr>`).join('');
+  $('ocupList').innerHTML = faixas.map((f, fi) => `
+    <div class="rounded-xl border border-white/10 bg-white/[.03] p-3">
+      <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <span class="text-[12.5px]"><span class="ep-chip !px-1.5 !py-0.5 !text-[10px] mr-1">F${fi + 1}</span><span class="fxLbl font-semibold text-slate-300"></span></span>
+        <span class="text-[11px] text-slate-500">unidades na grade: <b class="tabular-nums" id="rowTot${fi}"></b></span>
+      </div>
+      <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(82px,1fr))]">
+        ${BUCKETS.map((b, bi) => `<label class="grid gap-1 text-[11px] text-slate-400"><span class="text-center">${b}${b === 4 ? '+' : ''} mor.</span><input class="ocp ep-input-sm w-full !px-2 !py-1 text-center tabular-nums" inputmode="numeric" autocomplete="off" data-f="${fi}" data-b="${bi}" value="${ocup[fi][bi]}"></label>`).join('')}
+      </div>
+    </div>`).join('');
 }
 $('fatorFields').innerHTML = BUCKETS.map((b, i) => `
   <label class="flex items-center justify-between gap-2 text-[12.5px] text-slate-400">
@@ -272,8 +266,8 @@ function render() {
     el.title = porFaixa[fi] === f.u ? '' : `a faixa tem ${f.u} unidades — a grade conta ${porFaixa[fi]}`;
   });
   const totBuckets = BUCKETS.map((_, bi) => p.ocup.reduce((s, l) => s + (l[bi] || 0), 0));
-  BUCKETS.forEach((_, bi) => { $('tf' + (bi + 1)).textContent = totBuckets[bi]; });
-  $('tfU').textContent = porFaixa.reduce((a, b) => a + b, 0);
+  $('ocupTot').innerHTML = BUCKETS.map((b, bi) => `<span>${b}${b === 4 ? '+' : ''} mor.: <b class="tabular-nums text-slate-300">${totBuckets[bi]}</b></span>`).join('') +
+    `<span class="ml-auto">grade total: <b class="tabular-nums text-brand-200">${porFaixa.reduce((a, b) => a + b, 0)}</b> unid.</span>`;
 
   $('kAgua').textContent = BRL.format(p.agua);
   $('kAguaD').textContent = `balancete ${DB.meses[selMes.value].mesLabel} (editável)`;
@@ -284,26 +278,37 @@ function render() {
   $('kSoma').textContent = BRL.format(r.somaFatura);
   $('kSomaD').textContent = Math.abs(r.somaFatura - p.agua) < 0.5 ? 'fecha 100% da fatura ✓' : 'verifique a grade de ocupação';
 
-  /* tabela de valores — água ponderada + taxa resultante + boleto (taxa × 1,10) */
+  /* cartões por faixa — tiles de perfil que quebram linha (sem scroll lateral) */
   const fracao = f => p.somaTaxas > 0 ? f.t / p.somaTaxas : 0;
   const taxaSemAgua = f => p.somaTaxas > 0 ? f.t * (1 - p.agua / p.somaTaxas) : f.t;
-  $('resBody').innerHTML = p.faixas.map((f, fi) => {
+  $('resList').innerHTML = p.faixas.map((f, fi) => {
     const ref = p.agua * fracao(f);
     const boletoAtual = f.t * 1.10;
-    return `<tr><td class="!text-left"><b>taxa ${esc(BRL.format(f.t))}</b> <span class="text-slate-500">· ${f.u} unid</span>
-      <span class="block text-[10px] text-slate-500">boleto atual ${esc(BRL.format(boletoAtual))}</span></td>` +
-      BUCKETS.map((b, bi) => {
-        const c = r.cells.find(x => x.fi === fi && x.bi === bi);
-        const taxaNova = taxaSemAgua(f) + c.valor;
-        const boletoNovo = taxaNova * 1.10;
-        const dl = ref > 0 ? c.valor / ref - 1 : 0;
-        const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
-        return `<td class="tabular-nums ${c.n === 0 ? 'opacity-30' : ''}">
-          <span class="block"><b class="text-[15px]">${esc(BRL.format(boletoNovo))}</b> <span class="text-[10px] font-semibold ${dlB > 0.005 ? 'text-rose-300' : dlB < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${dlB > 0.005 ? '+' : dlB < -0.005 ? '−' : ''}${DEC.format(Math.abs(dlB) * 100)}%</span></span>
-          <span class="block text-[11px] text-slate-400">água ${esc(BRL.format(c.valor))}${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''} <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span></span>
-          <span class="block text-[11px] text-slate-400">taxa: ${esc(BRL.format(taxaNova))}</span>
-          <span class="block text-[10px] text-slate-500">${c.n} unid · ${BUCKETS[bi]}${BUCKETS[bi] === 4 ? '+' : ''} mor.</span></td>`;
-      }).join('') + '</tr>';
+    const tiles = BUCKETS.map((b, bi) => {
+      const c = r.cells.find(x => x.fi === fi && x.bi === bi);
+      const taxaNova = taxaSemAgua(f) + c.valor;
+      const boletoNovo = taxaNova * 1.10;
+      const dl = ref > 0 ? c.valor / ref - 1 : 0;
+      const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
+      return `<div class="rounded-xl border border-white/10 bg-white/[.04] p-2.5 ${c.n === 0 ? 'opacity-30' : ''}">
+        <div class="mb-1 text-[10.5px] font-medium text-slate-400">${b}${b === 4 ? '+' : ''} morador${b === 1 ? '' : 'es'} · <span class="tabular-nums">${c.n}</span> unid.</div>
+        <div class="flex items-baseline gap-1.5 tabular-nums"><b class="text-[15px]">${esc(BRL.format(boletoNovo))}</b>
+          <span class="text-[10px] font-semibold ${dlB > 0.005 ? 'text-rose-300' : dlB < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${dlB > 0.005 ? '+' : dlB < -0.005 ? '−' : ''}${DEC.format(Math.abs(dlB) * 100)}%</span></div>
+        <div class="mt-1 space-y-0.5 text-[10.5px] leading-snug">
+          <div class="text-slate-400">água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''}
+            <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span></div>
+          <div class="text-slate-500">taxa <span class="tabular-nums">${esc(BRL.format(taxaNova))}</span></div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="rounded-xl border border-brand-400/25 bg-white/[.02] p-3">
+      <div class="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12px]">
+        <span><b class="text-[13px]">taxa ${esc(BRL.format(f.t))}</b> <span class="text-slate-500">· ${f.u} unid.</span></span>
+        <span class="text-slate-500">água hoje <span class="tabular-nums text-slate-400">${esc(BRL.format(ref))}</span></span>
+        <span class="text-slate-500">boleto atual <span class="tabular-nums text-slate-400">${esc(BRL.format(boletoAtual))}</span></span>
+      </div>
+      <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(138px,1fr))]">${tiles}</div>
+    </div>`;
   }).join('');
   $('resNote').innerHTML = `Leitura de cada célula: <b class="text-slate-300">boleto resultante</b> = taxa nova × 1,10 (fundo) ·
     <b class="text-slate-300">taxa nova</b> = taxa atual − água por fração ideal + água ponderada ·
@@ -341,7 +346,7 @@ function render() {
 }
 
 /* ---------- eventos ---------- */
-document.addEventListener('input', e => { if (e.target.closest('aside input, #ocupBody input')) render(); });
+document.addEventListener('input', e => { if (e.target.closest('aside input, #ocupList input')) render(); });
 $('faixaFields').addEventListener('click', e => {
   if (e.target.id === 'addFaixa') {
     premissas();                                    // sincroniza estado

@@ -157,11 +157,11 @@ let fatores = [0.80, 0.95, 1.05, 1.20];
 /* ---------- construção dos campos ---------- */
 function renderFaixas() {
   $('faixaFields').innerHTML = faixas.map((f, i) => `
-    <div class="grid grid-cols-[34px_1fr_1fr_30px] items-center gap-2">
-      <span class="ep-chip !px-1.5 !py-0.5 !text-[10px]">F${i + 1}</span>
-      <span class="ep-inpwrap"><input class="fxU" inputmode="numeric" autocomplete="off" data-i="${i}"><span>unid.</span></span>
-      <span class="ep-inpwrap"><span>R$</span><input class="fxT" inputmode="decimal" autocomplete="off" data-i="${i}" title="Taxa da faixa ${i + 1}"></span>
-      <button type="button" class="ep-btn-ghost ep-btn-xs !px-1.5" data-rm="${i}" title="remover faixa"${faixas.length <= 1 ? ' disabled' : ''}>✕</button>
+    <div class="flex items-center gap-1.5">
+      <span class="ep-chip shrink-0 !px-1.5 !py-0.5 !text-[10px]">F${i + 1}</span>
+      <span class="ep-inpwrap w-[104px] shrink-0"><input class="fxU" inputmode="numeric" autocomplete="off" data-i="${i}"><span>unid.</span></span>
+      <span class="ep-inpwrap min-w-0 flex-1"><span>R$</span><input class="fxT" inputmode="decimal" autocomplete="off" data-i="${i}" title="Taxa da faixa ${i + 1}"></span>
+      <button type="button" class="ep-btn-ghost ep-btn-xs shrink-0 !p-1 !leading-none" data-rm="${i}" title="remover faixa"${faixas.length <= 1 ? ' disabled' : ''}>✕</button>
     </div>`).join('') +
     `<button type="button" id="addFaixa" class="ep-btn-ghost ep-btn-xs mt-1 self-start">+ adicionar faixa</button>`;
   document.querySelectorAll('.fxU').forEach((el, i) => { el.value = faixas[i].u; });

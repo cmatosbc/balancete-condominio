@@ -286,8 +286,8 @@ function render() {
     const boletoAtual = f.t * 1.10;
     const tiles = BUCKETS.map((b, bi) => {
       const c = r.cells.find(x => x.fi === fi && x.bi === bi);
-      const taxaNova = taxaSemAgua(f) + c.valor;
-      const boletoNovo = taxaNova * 1.10;
+      const taxaComFundo = taxaSemAgua(f) * 1.10;
+      const boletoNovo = taxaComFundo + c.valor;
       const dl = ref > 0 ? c.valor / ref - 1 : 0;
       const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
       return `<div class="rounded-xl border border-white/10 bg-white/[.04] p-2.5 ${c.n === 0 ? 'opacity-30' : ''}">
@@ -297,7 +297,7 @@ function render() {
         <div class="mt-1 space-y-0.5 text-[10.5px] leading-snug">
           <div class="text-slate-400">água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''}
             <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span></div>
-          <div class="text-slate-500">taxa <span class="tabular-nums">${esc(BRL.format(taxaNova))}</span></div>
+          <div class="text-slate-500">taxa ex-água + fundo 10% <span class="tabular-nums">${esc(BRL.format(taxaComFundo))}</span></div>
         </div>
       </div>`;
     }).join('');
@@ -310,9 +310,9 @@ function render() {
       <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(138px,1fr))]">${tiles}</div>
     </div>`;
   }).join('');
-  $('resNote').innerHTML = `Leitura de cada célula: <b class="text-slate-300">boleto resultante</b> = taxa nova × 1,10 (fundo) ·
-    <b class="text-slate-300">taxa nova</b> = taxa atual − água por fração ideal + água ponderada ·
-    a água comparada à "fração ideal pura" da mesma faixa. A soma das 144 unidades fecha exatamente a fatura.`;
+  $('resNote').innerHTML = `Ordem de cálculo: <b class="text-slate-300">1)</b> da taxa atual sai a água por fração ideal (taxa ex-água, fixa) ·
+    <b class="text-slate-300">2)</b> sobre ela incide o fundo de 10% · <b class="text-slate-300">3)</b> soma-se a água ponderada (sem multiplicador) =
+    <b class="text-slate-300">boleto</b>. A soma da água ponderada de todas as unidades fecha exatamente a fatura.`;
 
   /* prova de fechamento — mês selecionado */
   const provaCells = r.cells.filter(c => c.n > 0);

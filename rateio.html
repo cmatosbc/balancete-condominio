@@ -247,9 +247,12 @@ function calcular(p, aguaVal) {
     if (residuo <= 0 || somaLivres <= 0) break;
     cells.forEach(c => { if (!c.floored) c.valor = Math.max(0, c.valor - residuo * c.valor / somaLivres); });
   }
+  // mês atípico: fatura zero ou < Σ pisos → sem ponderação; água vira mínimo flat (ou nada)
+  const atipico = agua <= 0 || (p.piso > 0 && agua < p.piso * p.unidades);
+  if (atipico) cells.forEach(c => { c.valor = agua > 0 ? p.piso : 0; c.floored = true; });
   const moradores = p.ocup.reduce((s, lin) => s + lin.reduce((a, n, bi) => a + n * BUCKETS[bi], 0), 0);
   const somaFatura = cells.reduce((s, c) => s + c.valor * c.n, 0);
-  return { cells, moradores, somaFatura, somaPesos };
+  return { cells, moradores, somaFatura, somaPesos, atipico, semFatura: agua <= 0 };
 }
 
 /* ---------- render ---------- */
@@ -275,8 +278,8 @@ function render() {
   $('kUnidD').textContent = `${p.faixas.length} faixas · rateio ${BRL.format(p.somaTaxas)}`;
   $('kMor').textContent = r.moradores;
   $('kMorD').textContent = `${(r.moradores / Math.max(1, p.unidades)).toFixed(2)} moradores/unidade`;
-  $('kSoma').textContent = BRL.format(r.somaFatura);
-  $('kSomaD').textContent = Math.abs(r.somaFatura - p.agua) < 0.5 ? 'fecha 100% da fatura ✓' : 'verifique a grade de ocupação';
+  $('kSoma').textContent = r.atipico ? '—' : BRL.format(r.somaFatura);
+  $('kSomaD').textContent = r.atipico ? 'mês atípico — sem rateio' : (Math.abs(r.somaFatura - p.agua) < 0.5 ? 'fecha 100% da fatura ✓' : 'verifique a grade de ocupação');
 
   /* cartões por faixa — tiles de perfil que quebram linha (sem scroll lateral) */
   const fracao = f => p.somaTaxas > 0 ? f.t / p.somaTaxas : 0;
@@ -290,18 +293,21 @@ function render() {
       const boletoNovo = taxaComFundo + c.valor;
       const dl = ref > 0 ? c.valor / ref - 1 : 0;
       const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
+      const aguaLinha = r.semFatura ? 'água —' :
+        (r.atipico ? `água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span> <span class="text-amber-300">mínimo</span>` :
+          `água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''}
+            <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span>`);
       return `<div class="rounded-xl border border-white/10 bg-white/[.04] p-2.5 ${c.n === 0 ? 'opacity-30' : ''}">
         <div class="mb-1 text-[10.5px] font-medium text-slate-400">${b}${b === 4 ? '+' : ''} morador${b === 1 ? '' : 'es'} · <span class="tabular-nums">${c.n}</span> unid.</div>
         <div class="flex items-baseline gap-1.5 tabular-nums"><b class="text-[15px]">${esc(BRL.format(boletoNovo))}</b>
-          <span class="text-[10px] font-semibold ${dlB > 0.005 ? 'text-rose-300' : dlB < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${dlB > 0.005 ? '+' : dlB < -0.005 ? '−' : ''}${DEC.format(Math.abs(dlB) * 100)}%</span></div>
+          <span class="text-[10px] font-semibold ${r.atipico ? 'text-slate-500' : dlB > 0.005 ? 'text-rose-300' : dlB < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${r.atipico ? '' : (dlB > 0.005 ? '+' : dlB < -0.005 ? '−' : '') + DEC.format(Math.abs(dlB) * 100) + '%'}</span></div>
         <div class="mt-1 space-y-0.5 text-[10.5px] leading-snug">
-          <div class="text-slate-400">água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''}
-            <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span></div>
+          <div class="text-slate-400">${aguaLinha}</div>
           <div class="text-slate-500">taxa ex-água + fundo 10% <span class="tabular-nums">${esc(BRL.format(taxaComFundo))}</span></div>
         </div>
       </div>`;
     }).join('');
-    return `<div class="rounded-xl border border-brand-400/25 bg-white/[.02] p-3">
+    return `<div class="rounded-xl border border-brand-400/25 bg-white/[.02] p-3">${r.atipico ? `<div class="ep-chip !text-[10px] mb-2 !border-amber-300/40 !text-amber-300">mês atípico — sem ponderação${r.semFatura ? ' (fatura zero)' : ' (todos no mínimo)'}</div>` : ''}
       <div class="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12px]">
         <span><b class="text-[13px]">taxa ${esc(BRL.format(f.t))}</b> <span class="text-slate-500">· ${f.u} unid.</span></span>
         <span class="text-slate-500">água hoje <span class="tabular-nums text-slate-400">${esc(BRL.format(ref))}</span></span>
@@ -322,8 +328,8 @@ function render() {
       <td class="tabular-nums">${esc(BRL.format(c.valor * c.n))}</td></tr>`).join('') +
     `<tr class="!border-t-2 !border-slate-400/30">
       <td class="!text-left"><b>Total calculado × fatura real</b></td><td></td><td></td>
-      <td class="tabular-nums"><b>${esc(BRL.format(r.somaFatura))}</b> × <b>${esc(BRL.format(p.agua))}</b>
-        <span class="block text-[11px] ${Math.abs(r.somaFatura - p.agua) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${Math.abs(r.somaFatura - p.agua) < 0.5 ? 'equivalentes ✓' : 'diferença: ' + esc(BRL.format(r.somaFatura - p.agua))}</span></td></tr>`;
+      <td class="tabular-nums"><b>${r.atipico ? '—' : esc(BRL.format(r.somaFatura))}</b> × <b>${esc(BRL.format(p.agua))}</b>
+        <span class="block text-[11px] ${r.atipico ? 'text-slate-500' : Math.abs(r.somaFatura - p.agua) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${r.atipico ? 'sem rateio — mês atípico' : (Math.abs(r.somaFatura - p.agua) < 0.5 ? 'equivalentes ✓' : 'diferença: ' + esc(BRL.format(r.somaFatura - p.agua)))}</span></td></tr>`;
 
   /* fechamento mês a mês — mesmos pesos em cada fatura real */
   const pisoTotal = p.piso * p.unidades;

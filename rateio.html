@@ -247,9 +247,14 @@ function calcular(p, aguaVal) {
     if (residuo <= 0 || somaLivres <= 0) break;
     cells.forEach(c => { if (!c.floored) c.valor = Math.max(0, c.valor - residuo * c.valor / somaLivres); });
   }
-  // mês atípico: fatura zero ou < Σ pisos → sem ponderação; água vira mínimo flat (ou nada)
+  // mês atípico: fatura zero ou < Σ pisos → sem ponderação; a água fica como foi cobrada
+  // de fato: rateio por fração ideal embutido na taxa (não se soma mínimo — seria água em dobro)
   const atipico = agua <= 0 || (p.piso > 0 && agua < p.piso * p.unidades);
-  if (atipico) cells.forEach(c => { c.valor = agua > 0 ? p.piso : 0; c.floored = true; });
+  if (atipico) cells.forEach(c => {
+    const fr = p.somaTaxas > 0 ? p.faixas[c.fi].t / p.somaTaxas : 0;
+    c.valor = agua * fr;
+    c.floored = false;
+  });
   const moradores = p.ocup.reduce((s, lin) => s + lin.reduce((a, n, bi) => a + n * BUCKETS[bi], 0), 0);
   const somaFatura = cells.reduce((s, c) => s + c.valor * c.n, 0);
   return { cells, moradores, somaFatura, somaPesos, atipico, semFatura: agua <= 0 };
@@ -294,7 +299,7 @@ function render() {
       const dl = ref > 0 ? c.valor / ref - 1 : 0;
       const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
       const aguaLinha = r.semFatura ? 'água —' :
-        (r.atipico ? `água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span> <span class="text-amber-300">mínimo</span>` :
+        (r.atipico ? `água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span> <span class="text-slate-500">· fração</span>` :
           `água <span class="tabular-nums text-slate-300">${esc(BRL.format(c.valor))}</span>${c.valor === p.piso && p.piso > 0 ? ' <span class="text-amber-300">piso</span>' : ''}
             <span class="${dl > 0.005 ? 'text-rose-300' : dl < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">(${dl > 0.005 ? '+' : dl < -0.005 ? '−' : ''}${Math.abs(dl) > 0.005 ? DEC.format(Math.abs(dl) * 100) + '%' : '='})</span>`);
       return `<div class="rounded-xl border border-white/10 bg-white/[.04] p-2.5 ${c.n === 0 ? 'opacity-30' : ''}">

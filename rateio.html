@@ -335,8 +335,8 @@ function render() {
     const semFatura = aguaMes <= 0;
     return `<tr><td class="!text-left">${esc(DB.meses[k].mesLabel)}</td>
       <td class="tabular-nums">${esc(BRL.format(aguaMes))}</td>
-      <td class="tabular-nums ${semFatura ? 'text-slate-500' : ''}">${semFatura ? '—' : (inviavel ? '<span class="text-amber-300">piso inviável</span>' : esc(BRL.format(rMes.somaFatura)))}</td>
-      <td class="tabular-nums ${semFatura ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${semFatura ? 'sem rateio — fatura zero' : (Math.abs(dif) < 0.5 ? 'R$ 0,00 ✓' : (inviavel ? 'fatura < Σ pisos (' + esc(BRL.format(pisoTotal)) + ')' : esc(BRL.format(dif))))}</td></tr>`;
+      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : ''}">${semFatura ? '—' : (inviavel ? '—' : esc(BRL.format(rMes.somaFatura)))}</td>
+      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${semFatura ? 'sem rateio — fatura zero' : (inviavel ? 'sem ponderação — fatura &lt; Σ pisos' : (Math.abs(dif) < 0.5 ? 'R$ 0,00 ✓' : esc(BRL.format(dif))))}</td></tr>`;
   }).join('');
 
   /* referências dinâmicas */

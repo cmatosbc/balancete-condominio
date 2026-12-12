@@ -111,7 +111,7 @@
           <span class="text-[12px] text-slate-500">"sem rateio" = fatura zero ou &lt; Σ pisos (cobrança mínima SEMAE) — mês atípico</span>
         </div>
         <div class="ep-tablewrap"><table class="ep-table">
-          <thead><tr><th class="!text-left">Mês</th><th>Fatura água</th><th>Σ rateio ponderado</th><th>Diferença</th></tr></thead>
+          <thead><tr><th class="!text-left">Mês</th><th>Fatura água</th><th>Σ água rateada</th><th>Σ boletos novos</th><th>Σ boletos atual</th><th>Status</th></tr></thead>
           <tbody id="provaMesBody"></tbody>
         </table></div>
       </article>
@@ -294,8 +294,9 @@ function render() {
     const boletoAtual = f.t * 1.10;
     const tiles = BUCKETS.map((b, bi) => {
       const c = r.cells.find(x => x.fi === fi && x.bi === bi);
-      const taxaComFundo = taxaSemAgua(f) * 1.10;
-      const boletoNovo = taxaComFundo + c.valor;
+      const fundo = f.t * 0.10;
+      const taxaNova = taxaSemAgua(f) + c.valor;
+      const boletoNovo = taxaNova + fundo;
       const dl = ref > 0 ? c.valor / ref - 1 : 0;
       const dlB = boletoAtual > 0 ? boletoNovo / boletoAtual - 1 : 0;
       const aguaLinha = r.semFatura ? 'água —' :
@@ -308,7 +309,7 @@ function render() {
           <span class="text-[10px] font-semibold ${r.atipico ? 'text-slate-500' : dlB > 0.005 ? 'text-rose-300' : dlB < -0.005 ? 'text-emerald-300' : 'text-slate-500'}">${r.atipico ? '' : (dlB > 0.005 ? '+' : dlB < -0.005 ? '−' : '') + DEC.format(Math.abs(dlB) * 100) + '%'}</span></div>
         <div class="mt-1 space-y-0.5 text-[10.5px] leading-snug">
           <div class="text-slate-400">${aguaLinha}</div>
-          <div class="text-slate-500">taxa ex-água + fundo 10% <span class="tabular-nums">${esc(BRL.format(taxaComFundo))}</span></div>
+          <div class="text-slate-500">ex-água ${esc(BRL.format(taxaSemAgua(f)))} + fundo ${esc(BRL.format(fundo))}</div>
         </div>
       </div>`;
     }).join('');
@@ -321,33 +322,48 @@ function render() {
       <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(138px,1fr))]">${tiles}</div>
     </div>`;
   }).join('');
-  $('resNote').innerHTML = `Ordem de cálculo: <b class="text-slate-300">1)</b> da taxa atual sai a água por fração ideal (taxa ex-água, fixa) ·
-    <b class="text-slate-300">2)</b> sobre ela incide o fundo de 10% · <b class="text-slate-300">3)</b> soma-se a água ponderada (sem multiplicador) =
-    <b class="text-slate-300">boleto</b>. A soma da água ponderada de todas as unidades fecha exatamente a fatura.`;
+  $('resNote').innerHTML = `Ordem de cálculo: <b class="text-slate-300">1)</b> da taxa sai a água por fração ideal (ex-água, fixa) ·
+    <b class="text-slate-300">2)</b> fundo = 10% da taxa original (antes do rateio da água) · <b class="text-slate-300">3)</b> ex-água + fundo + água ponderada = boleto.
+    Como a água ponderada só redistribui a fatura, <b class="text-slate-300">Σ boletos = Σ taxas × 1,10</b> — arrecadação exata, provada abaixo.`;
 
-  /* prova de fechamento — mês selecionado */
+  /* prova de fechamento — mês selecionado: água + arrecadação (Σ boletos) */
   const provaCells = r.cells.filter(c => c.n > 0);
+  const boletoDe = c => p.faixas[c.fi].t * (1 - (p.somaTaxas > 0 ? p.agua / p.somaTaxas : 0)) + c.valor + p.faixas[c.fi].t * 0.10;
+  const somaBoletos = r.cells.reduce((s, c) => s + boletoDe(c) * c.n, 0);
+  const somaAtuais = p.faixas.reduce((s, f, fi) => s + (porFaixa[fi] || 0) * f.t * 1.10, 0);
   $('provaBody').innerHTML = provaCells.map(c => `
     <tr><td class="!text-left">F${c.fi + 1} · ${BUCKETS[c.bi]}${BUCKETS[c.bi] === 4 ? '+' : ''} mor.</td>
       <td class="tabular-nums">${c.n}</td><td class="tabular-nums">${esc(BRL.format(c.valor))}</td>
       <td class="tabular-nums">${esc(BRL.format(c.valor * c.n))}</td></tr>`).join('') +
     `<tr class="!border-t-2 !border-slate-400/30">
-      <td class="!text-left"><b>Total calculado × fatura real</b></td><td></td><td></td>
+      <td class="!text-left"><b>Σ água rateada × fatura real</b></td><td></td><td></td>
       <td class="tabular-nums"><b>${r.atipico ? '—' : esc(BRL.format(r.somaFatura))}</b> × <b>${esc(BRL.format(p.agua))}</b>
-        <span class="block text-[11px] ${r.atipico ? 'text-slate-500' : Math.abs(r.somaFatura - p.agua) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${r.atipico ? 'sem rateio — mês atípico' : (Math.abs(r.somaFatura - p.agua) < 0.5 ? 'equivalentes ✓' : 'diferença: ' + esc(BRL.format(r.somaFatura - p.agua)))}</span></td></tr>`;
+        <span class="block text-[11px] ${r.atipico ? 'text-slate-500' : Math.abs(r.somaFatura - p.agua) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${r.atipico ? 'sem rateio — mês atípico' : (Math.abs(r.somaFatura - p.agua) < 0.5 ? 'equivalentes ✓' : 'diferença: ' + esc(BRL.format(r.somaFatura - p.agua)))}</span></td></tr>
+    <tr>
+      <td class="!text-left"><b>Σ boletos novos × Σ boletos atuais</b> <span class="text-[11px] text-slate-500">(arrecadação)</span></td><td></td><td></td>
+      <td class="tabular-nums"><b>${esc(BRL.format(somaBoletos))}</b> × <b>${esc(BRL.format(somaAtuais))}</b>
+        <span class="block text-[11px] ${Math.abs(somaBoletos - somaAtuais) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${Math.abs(somaBoletos - somaAtuais) < 0.5 ? 'arrecadação idêntica ✓' : 'diferença: ' + esc(BRL.format(somaBoletos - somaAtuais))}</span></td></tr>`;
 
-  /* fechamento mês a mês — mesmos pesos em cada fatura real */
+  /* fechamento mês a mês — água E arrecadação (Σ boletos) em cada fatura real */
   const pisoTotal = p.piso * p.unidades;
+  const somaBolAtual = p.faixas.reduce((s, f, fi) => s + (porFaixa[fi] || 0) * f.t * 1.10, 0);
   $('provaMesBody').innerHTML = mesKeys.map(k => {
     const aguaMes = DB.meses[k].agua;
     const rMes = calcular(p, aguaMes);
     const dif = rMes.somaFatura - aguaMes;
-    const inviavel = p.piso > 0 && aguaMes < pisoTotal;
-    const semFatura = aguaMes <= 0;
+    const atip = aguaMes <= 0 || (p.piso > 0 && aguaMes < pisoTotal);
+    const somaBolMes = rMes.cells.reduce((s, c) => {
+      const fr = p.somaTaxas > 0 ? p.faixas[c.fi].t / p.somaTaxas : 0;
+      return s + c.n * (p.faixas[c.fi].t * (1 - (p.somaTaxas > 0 ? aguaMes / p.somaTaxas : 0)) + c.valor + p.faixas[c.fi].t * 0.10);
+    }, 0);
+    const difBol = somaBolMes - somaBolAtual;
     return `<tr><td class="!text-left">${esc(DB.meses[k].mesLabel)}</td>
       <td class="tabular-nums">${esc(BRL.format(aguaMes))}</td>
-      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : ''}">${semFatura || inviavel ? '—' : esc(BRL.format(rMes.somaFatura))}</td>
-      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${semFatura || inviavel ? 'sem rateio' : (Math.abs(dif) < 0.5 ? 'R$ 0,00 ✓' : esc(BRL.format(dif)))}</td></tr>`;
+      <td class="tabular-nums ${atip ? 'text-slate-500' : ''}">${atip ? '—' : esc(BRL.format(rMes.somaFatura))}</td>
+      <td class="tabular-nums">${esc(BRL.format(somaBolMes))}</td>
+      <td class="tabular-nums text-slate-500">${esc(BRL.format(somaBolAtual))}</td>
+      <td class="tabular-nums ${atip ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${atip ? 'sem rateio' : (Math.abs(dif) < 0.5 ? 'água 0,00 ✓' : esc(BRL.format(dif)))}
+        <span class="block text-[10px] ${Math.abs(difBol) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${Math.abs(difBol) < 0.5 ? 'arrecadação ✓' : 'Δ boleto ' + esc(BRL.format(difBol))}</span></td></tr>`;
   }).join('');
 
   /* referências dinâmicas */

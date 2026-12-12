@@ -108,7 +108,7 @@
       <article class="ep-card">
         <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
           <h3 class="ep-title text-[15px]">Fechamento mês a mês <span class="text-[12px] font-normal text-slate-400">· balancetes reais</span></h3>
-          <span class="text-[12px] text-slate-500">ciclo SEMAE bimestral: mês zerado = consumo cobrado na fatura seguinte</span>
+          <span class="text-[12px] text-slate-500">"sem rateio" = fatura zero ou &lt; Σ pisos (cobrança mínima SEMAE) — mês atípico</span>
         </div>
         <div class="ep-tablewrap"><table class="ep-table">
           <thead><tr><th class="!text-left">Mês</th><th>Fatura água</th><th>Σ rateio ponderado</th><th>Diferença</th></tr></thead>
@@ -335,8 +335,8 @@ function render() {
     const semFatura = aguaMes <= 0;
     return `<tr><td class="!text-left">${esc(DB.meses[k].mesLabel)}</td>
       <td class="tabular-nums">${esc(BRL.format(aguaMes))}</td>
-      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : ''}">${semFatura ? '—' : (inviavel ? '—' : esc(BRL.format(rMes.somaFatura)))}</td>
-      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${semFatura ? 'sem rateio — fatura zero' : (inviavel ? 'sem ponderação — fatura &lt; Σ pisos' : (Math.abs(dif) < 0.5 ? 'R$ 0,00 ✓' : esc(BRL.format(dif))))}</td></tr>`;
+      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : ''}">${semFatura || inviavel ? '—' : esc(BRL.format(rMes.somaFatura))}</td>
+      <td class="tabular-nums ${semFatura || inviavel ? 'text-slate-500' : Math.abs(dif) < 0.5 ? 'text-emerald-300' : 'text-amber-300'}">${semFatura || inviavel ? 'sem rateio' : (Math.abs(dif) < 0.5 ? 'R$ 0,00 ✓' : esc(BRL.format(dif)))}</td></tr>`;
   }).join('');
 
   /* referências dinâmicas */
